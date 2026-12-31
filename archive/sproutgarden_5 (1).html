@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sprout — grow your green garden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="description" content="Sprout — a friendly garden game where an AI helper unlocks seeds you can plant, water, grow and harvest.">
+<meta name="theme-color" content="#8bc34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sprout">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2040'%3E%3Ccircle%20cx='20'%20cy='20'%20r='20'%20fill='%23dff3c9'/%3E%3Cpath%20d='M20%2034V16'%20stroke='%237a5a34'%20stroke-width='3'/%3E%3Cpath%20d='M20%2020C20%2012%2012%209%206%2010C7%2018%2014%2021%2020%2020Z'%20fill='%235cb85c'/%3E%3Cpath%20d='M20%2024C20%2016%2028%2013%2034%2014C33%2022%2026%2025%2020%2024Z'%20fill='%234faa4f'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --sky-top:#bfe9f7; --sky-bottom:#e9f8fd;
+    --grass:#8bc34a; --grass-dark:#79b23c; --soil:#b98a5a;
+    --sun:#ffd24d; --leaf:#4faa4f; --leaf-dark:#3c8a3f;
+    --pink:#f06a92; --cream:#fffdf6; --ink:#2f4a26; --ink-soft:#5c7a4f;
+    --panel:#ffffff; --shadow:0 6px 18px rgba(47,74,38,.14);
+    --red:#e0483a; --red-dark:#c73c2f;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:'Nunito',sans-serif; color:var(--ink);
+    background:#eaf6e2; height:100vh; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; gap:12px;
+    padding:12px 18px; background:var(--cream);
+    border-bottom:2px solid #e5efd8; flex-shrink:0; z-index:5;
+  }
+  .logo{
+    width:44px; height:44px; border-radius:50%;
+    background:#dff3c9; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .brand{font-family:'Fredoka',sans-serif; line-height:1;}
+  .brand h1{font-size:24px; font-weight:600; color:var(--leaf-dark);}
+  .brand p{font-size:13px; color:var(--ink-soft); font-family:'Nunito'; margin-top:2px;}
+  .counter{
+    margin-left:auto; display:flex; align-items:center; gap:8px;
+    background:#eef8e0; padding:8px 14px; border-radius:20px;
+    font-family:'Fredoka'; font-weight:500; color:var(--leaf-dark); font-size:15px;
+  }
+  header .btn-clear{
+    background:none; border:2px solid #e3ecd6; color:var(--ink-soft);
+    padding:8px 14px; border-radius:20px; font-family:'Fredoka'; font-size:14px;
+    cursor:pointer; transition:.15s;
+  }
+  header .btn-clear:hover{border-color:var(--pink); color:var(--pink);}
+
+  .stage{flex:1; display:flex; min-height:0;}
+
+  /* ---- palette / tray ---- */
+  .tray{
+    width:112px; background:var(--cream); border-right:2px solid #e5efd8;
+    padding:12px 0; overflow-y:auto; flex-shrink:0;
+  }
+  .tray-title{
+    font-family:'Fredoka'; font-size:12px; color:var(--ink-soft);
+    text-align:center; text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px;
+  }
+  .sprite-btn{
+    width:84px; margin:0 auto 8px; padding:8px 4px 5px; border-radius:16px;
+    background:#fff; border:2px solid #edf3e3; cursor:pointer; text-align:center;
+    transition:.15s; display:block; position:relative;
+  }
+  .sprite-btn:hover{border-color:var(--leaf); transform:translateY(-2px);}
+  .sprite-btn.active{border-color:var(--leaf); background:#f2fbe6; box-shadow:var(--shadow);}
+  .sprite-btn svg{width:42px; height:42px; display:block; margin:0 auto;}
+  .sprite-btn span{font-family:'Fredoka'; font-size:11px; color:var(--ink-soft); display:block; margin-top:2px;}
+  .sprite-btn.locked{opacity:.5; filter:grayscale(.5);}
+  .sprite-btn.locked:hover{transform:none; border-color:#edf3e3;}
+  .lock-badge{position:absolute; top:3px; right:6px; font-size:12px; line-height:1; margin-top:0;}
+  .sprite-btn.unlocked{border-color:#c7e59a; background:#f6fceb;}
+  @keyframes unlockpop{0%{transform:scale(.82);}60%{transform:scale(1.14);}100%{transform:scale(1);}}
+  .sprite-btn.justunlocked{animation:unlockpop .55s ease;}
+  .ai-input.flash{animation:inflash 1s ease;}
+  @keyframes inflash{0%,100%{box-shadow:none;}30%,70%{box-shadow:0 0 0 4px rgba(240,106,146,.28); border-color:var(--pink);}}
+  .evo-badge{
+    position:absolute; bottom:2px; right:4px; font-size:9px; font-family:'Fredoka';
+    color:var(--leaf-dark); background:#eef8e0; border-radius:8px; padding:1px 5px;
+    line-height:1.2; pointer-events:none;
+  }
+
+  /* ---- garden canvas ---- */
+  .garden-wrap{flex:1; display:flex; flex-direction:column; min-width:0;}
+  .garden{
+    flex:1; position:relative; overflow:hidden; cursor:crosshair;
+    background:linear-gradient(180deg,var(--sky-top) 0%, var(--sky-bottom) 46%, #cdeaa0 46%, #a8d873 58%, var(--grass) 100%);
+  }
+  .sun{
+    position:absolute; top:24px; right:38px; width:66px; height:66px; border-radius:50%;
+    background:var(--sun); box-shadow:0 0 0 12px rgba(255,210,77,.28); pointer-events:none;
+  }
+  .cloud{position:absolute; pointer-events:none; opacity:.9;}
+  .plant{position:absolute; transform-origin:bottom center; transition:transform .6s ease; will-change:transform;}
+  .spray{transform-origin:center; animation:spray 1.3s ease-in-out infinite;}
+  .water-ring{position:absolute; transform:translate(-50%,-50%); border-radius:50%; background:rgba(127,196,232,.14); border:2px dashed rgba(90,170,210,.6); pointer-events:none; z-index:1;}
+  @keyframes spray{0%,100%{opacity:.45; transform:translateY(2px);}50%{opacity:1; transform:translateY(-2px);}}
+  .plant.pop{animation:pop .45s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes pop{0%{transform:translate(-50%,0) scale(.1);}70%{transform:translate(-50%,0) scale(1.12);}100%{transform:translate(-50%,0) scale(1);}}
+  .plant svg{display:block;}
+  .blades{transform-box:fill-box; transform-origin:center; animation:wspin 3.5s linear infinite;}
+  @keyframes wspin{to{transform:rotate(360deg);}}
+  .butterfly{position:absolute; pointer-events:none; z-index:900;}
+  .hint{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-family:'Fredoka'; color:#5c7a4f; background:rgba(255,255,255,.72);
+    padding:14px 22px; border-radius:18px; font-size:16px; text-align:center; pointer-events:none;
+    box-shadow:var(--shadow);
+  }
+  .sparkle{position:absolute; pointer-events:none; font-size:18px; animation:rise 1s ease-out forwards; z-index:950;}
+  @keyframes rise{0%{opacity:0; transform:translateY(0) scale(.5);}30%{opacity:1;}100%{opacity:0; transform:translateY(-38px) scale(1.1);}}
+
+  /* ---- evolution progress dots ---- */
+  .evo-bar{
+    display:flex; gap:3px; justify-content:center; margin-top:4px; pointer-events:none;
+  }
+  .evo-dot{
+    width:6px; height:6px; border-radius:50%; background:#d4dfc8; border:1px solid #b8c8a4;
+    transition: background .4s, transform .4s, box-shadow .4s;
+  }
+  .evo-dot.done{background:var(--leaf); border-color:var(--leaf-dark); transform:scale(1.1);}
+  .evo-dot.cur{background:#f7c948; border-color:#d4a832; transform:scale(1.3); box-shadow:0 0 6px rgba(247,201,72,.7);}
+  .evo-label{
+    position:absolute; pointer-events:none; z-index:960;
+    font-family:'Fredoka'; font-size:13px; font-weight:600;
+    color:#fff; background:linear-gradient(135deg, var(--leaf) 0%, #3aaa6a 100%);
+    padding:4px 10px; border-radius:12px;
+    box-shadow:0 3px 10px rgba(47,74,38,.25);
+    animation:evolabel 1.8s ease-out forwards;
+    transform:translate(-50%,0);
+    white-space:nowrap;
+  }
+  @keyframes evolabel{
+    0%{opacity:0; transform:translate(-50%,6px) scale(.7);}
+    15%{opacity:1; transform:translate(-50%,0) scale(1.05);}
+    80%{opacity:1; transform:translate(-50%,-14px) scale(1);}
+    100%{opacity:0; transform:translate(-50%,-22px) scale(.9);}
+  }
+
+  /* ---- AI bar ---- */
+  .ai-bar{
+    flex-shrink:0; background:var(--cream); border-top:2px solid #e5efd8;
+    padding:12px 16px;
+  }
+  .ai-row{display:flex; gap:10px; align-items:center; max-width:820px; margin:0 auto;}
+  .ai-avatar{
+    width:40px;height:40px;border-radius:50%;background:#e7defc;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+  }
+  .ai-input{
+    flex:1; border:2px solid #e3ecd6; border-radius:24px; padding:12px 18px;
+    font-family:'Nunito'; font-size:16px; color:var(--ink); outline:none; transition:.15s; background:#fff;
+  }
+  .ai-input:focus{border-color:var(--leaf);}
+  .ai-send{
+    background:var(--leaf); color:#fff; border:none; border-radius:24px; padding:12px 22px;
+    font-family:'Fredoka'; font-size:16px; font-weight:500; cursor:pointer; transition:.15s; white-space:nowrap;
+  }
+  .ai-send:hover{background:var(--leaf-dark);}
+  .ai-send:disabled{opacity:.55; cursor:default;}
+  .ai-msg{
+    max-width:820px; margin:8px auto 0; font-size:14px; color:var(--ink-soft);
+    font-family:'Nunito'; min-height:18px; padding-left:52px;
+  }
+  .ai-msg b{color:var(--leaf-dark);}
+  .chips{max-width:820px; margin:8px auto 0; display:flex; gap:8px; flex-wrap:wrap; padding-left:52px;}
+  .chip{
+    background:#eef8e0; border:none; color:var(--leaf-dark); font-family:'Fredoka'; font-size:13px;
+    padding:6px 12px; border-radius:16px; cursor:pointer; transition:.15s;
+  }
+  .chip:hover{background:#dff0c6;}
+  .btn-home{background:none; border:2px solid #e3ecd6; color:var(--ink-soft); width:38px; height:38px; border-radius:12px; font-size:20px; cursor:pointer; line-height:1; transition:.15s; flex-shrink:0;}
+  .btn-home:hover{border-color:var(--leaf); color:var(--leaf-dark);}
+  #startup{
+    position:absolute; inset:0; z-index:50; padding:28px; text-align:center;
+    background:linear-gradient(180deg,#eaf7ff 0%, #f3fbe8 55%, #dff0c6 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  #startup.hide{display:none;}
+  .su-logo{width:118px; height:118px; border-radius:50%; background:#dff3c9; display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); margin-bottom:8px; animation:bob 3s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+  .su-name{font-family:'Fredoka'; font-size:52px; font-weight:700; color:var(--leaf-dark); line-height:1;}
+  .su-tag{font-family:'Nunito'; font-size:18px; color:var(--ink-soft); margin-top:6px;}
+  .su-tiles{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin:28px 0 30px; max-width:520px;}
+  .su-tile{width:112px; background:#fff; border-radius:18px; padding:16px 10px; box-shadow:var(--shadow);}
+  .su-tile .ic{font-size:34px; line-height:1;}
+  .su-tile .lb{font-family:'Fredoka'; font-size:15px; color:var(--ink); margin-top:8px;}
+  .su-tile .sub{font-family:'Nunito'; font-size:11px; color:var(--ink-soft);}
+  .su-start{background:var(--leaf); color:#fff; border:none; border-radius:30px; padding:16px 44px; font-family:'Fredoka'; font-size:22px; font-weight:600; cursor:pointer; box-shadow:var(--shadow); transition:.15s;}
+  .su-start:hover{background:var(--leaf-dark); transform:translateY(-2px);}
+  @media(max-width:560px){
+    .tray{width:88px;} .sprite-btn{width:70px;} .sprite-btn svg{width:34px;height:34px;}
+    .brand p{display:none;} .brand h1{font-size:20px;} .counter{padding:6px 9px; font-size:12px;}
+    .btn-icon{width:34px;height:34px;font-size:16px;}
+    header{gap:8px; flex-wrap:wrap; row-gap:6px;}
+    .ai-msg,.chips{padding-left:0;} .ai-avatar{display:none;}
+    .su-name{font-size:40px;} .su-logo{width:96px;height:96px;} .su-tile{width:84px;} .su-start{font-size:18px; padding:14px 32px;}
+  }
+  /* ---- extras: tools, harvest, sound, toasts, a11y ---- */
+  .btn-icon{background:none; border:2px solid #e3ecd6; color:var(--ink-soft); width:38px; height:38px; border-radius:12px; font-size:18px; cursor:pointer; line-height:1; transition:.15s; flex-shrink:0;}
+  .btn-icon:hover{border-color:var(--leaf);}
+  .counter.basket{margin-left:0; background:#fff3d6; color:#b5852b;}
+  #dig-btn.active{border-color:var(--pink); background:#fdeef3;}
+  #dig-btn.active span{color:var(--pink);}
+  .garden.digging{cursor:pointer;}
+  .garden.digging .plant:hover svg{filter:drop-shadow(0 0 7px rgba(240,106,146,.95)); cursor:pointer;}
+  .plant.ready{cursor:pointer;}
+  .plant.ready svg{animation:readypulse 1.5s ease-in-out infinite;}
+  @keyframes readypulse{0%,100%{filter:drop-shadow(0 0 2px rgba(247,201,72,.65));}50%{filter:drop-shadow(0 0 9px rgba(247,201,72,1));}}
+  .toast{position:absolute; top:14px; left:50%; transform:translate(-50%,-16px); background:var(--ink); color:#fff; font-family:'Fredoka'; font-weight:500; font-size:14px; padding:9px 16px; border-radius:20px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:transform .35s ease, opacity .35s ease; z-index:970; max-width:82%; text-align:center;}
+  .toast.show{opacity:1; transform:translate(-50%,0);}
+  button:focus-visible, input:focus-visible, .sprite-btn:focus-visible{outline:3px solid rgba(79,170,79,.55); outline-offset:2px;}
+  @supports (height:100dvh){ body{height:100dvh;} }
+
+  /* ---- weather hub ---- */
+  .btn-weather{
+    background:var(--red); color:#fff; border:none; border-radius:20px;
+    padding:8px 15px; font-family:'Fredoka'; font-size:14px; font-weight:500;
+    cursor:pointer; transition:.15s; display:flex; align-items:center; gap:6px; flex-shrink:0;
+    box-shadow:0 3px 10px rgba(224,72,58,.34);
+  }
+  .btn-weather:hover{background:var(--red-dark); transform:translateY(-1px);}
+  #weather-hub{
+    position:absolute; inset:0; z-index:60; display:none; overflow-y:auto;
+    background:linear-gradient(180deg,#5f7f96 0%, #93b4c7 42%, #dcecf2 100%);
+    padding:22px 18px 40px;
+  }
+  #weather-hub.show{display:block; animation:whfade .3s ease;}
+  @keyframes whfade{from{opacity:0; transform:translateY(8px);}to{opacity:1; transform:translateY(0);}}
+  .wh-top{max-width:920px; margin:0 auto 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .wh-back{
+    background:rgba(255,255,255,.94); border:none; color:var(--ink); font-family:'Fredoka';
+    font-size:15px; font-weight:500; padding:10px 16px; border-radius:20px; cursor:pointer;
+    box-shadow:var(--shadow); transition:.15s;
+  }
+  .wh-back:hover{background:#fff; transform:translateY(-1px);}
+  .wh-head{max-width:920px; margin:0 auto 18px; color:#fff; text-shadow:0 1px 6px rgba(30,50,60,.4);}
+  .wh-head h2{font-family:'Fredoka'; font-size:30px; font-weight:700; line-height:1.1;}
+  .wh-head p{font-family:'Nunito'; font-size:15px; margin-top:6px; opacity:.96; max-width:640px; line-height:1.5;}
+  .wh-grid{
+    max-width:920px; margin:0 auto; display:grid; gap:14px;
+    grid-template-columns:repeat(auto-fill,minmax(258px,1fr));
+  }
+  .wh-card{
+    background:var(--panel); border-radius:20px; padding:18px 18px 16px;
+    box-shadow:var(--shadow); border-left:6px solid var(--c,#9ec3d6);
+    display:flex; flex-direction:column;
+  }
+  .wh-card .wh-emoji{font-size:34px; line-height:1;}
+  .wh-card h3{font-family:'Fredoka'; font-size:19px; color:var(--ink); margin-top:8px;}
+  .wh-card .wh-what{font-family:'Nunito'; font-size:14px; color:var(--ink); margin-top:6px; font-weight:700;}
+  .wh-card .wh-why{font-family:'Nunito'; font-size:13.5px; color:var(--ink-soft); margin-top:6px; line-height:1.5;}
+  .wh-card .wh-help{
+    font-family:'Nunito'; font-size:13px; color:var(--leaf-dark); margin-top:12px;
+    background:#eef8e0; border-radius:12px; padding:9px 11px; line-height:1.45;
+  }
+  @media(max-width:560px){
+    .btn-weather .bw-label{display:none;}
+    .btn-weather{padding:8px 11px; font-size:16px;}
+    .wh-head h2{font-size:23px;} #weather-hub{padding:18px 14px 32px;}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #weather-hub.show{animation:none;}
+    .btn-weather:hover,.wh-back:hover{transform:none;}
+  }
+
+  /* ---- waste & materials hub ---- */
+  .wh-nav{
+    background:var(--leaf); color:#fff; border:none; border-radius:20px;
+    padding:10px 16px; font-family:'Fredoka'; font-size:15px; font-weight:500;
+    cursor:pointer; transition:.15s; box-shadow:0 3px 10px rgba(79,170,79,.32);
+  }
+  .wh-nav:hover{background:var(--leaf-dark); transform:translateY(-1px);}
+  #waste-hub{
+    position:absolute; inset:0; z-index:70; display:none; overflow-y:auto;
+    background:linear-gradient(180deg,#5c8a52 0%, #9cc182 42%, #eef3df 100%);
+    padding:22px 18px 40px;
+  }
+  #waste-hub.show{display:block; animation:whfade .3s ease;}
+  .wh-section{
+    max-width:920px; margin:22px auto 12px; color:#fff; font-family:'Fredoka';
+    font-size:20px; font-weight:600; text-shadow:0 1px 6px rgba(30,50,60,.4);
+    display:flex; align-items:center; gap:8px;
+  }
+  .wh-section.first{margin-top:4px;}
+  @media(max-width:560px){
+    .wh-nav{font-size:13px; padding:9px 13px;}
+    .wh-section{font-size:17px;}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #waste-hub.show{animation:none;}
+    .wh-nav:hover{transform:none;}
+  }
+</style>
+</head>
+<body>
+<div id="startup">
+  <div class="su-logo">
+    <svg width="78" height="78" viewBox="0 0 40 40"><path d="M20 34 V16" stroke="#7a5a34" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M20 20 C20 12 12 9 6 10 C7 18 14 21 20 20Z" fill="#5cb85c"/><path d="M20 24 C20 16 28 13 34 14 C33 22 26 25 20 24Z" fill="#4faa4f"/></svg>
+  </div>
+  <div class="su-name">Sprout</div>
+  <div class="su-tag">grow your own green garden</div>
+  <div class="su-tiles">
+    <div class="su-tile"><div class="ic">🧬</div><div class="lb">Evolve</div><div class="sub">watch plants grow through stages</div></div>
+    <div class="su-tile"><div class="ic">🍄</div><div class="lb">New plants</div><div class="sub">mushroom, cactus, bamboo</div></div>
+    <div class="su-tile"><div class="ic">🌬️</div><div class="lb">Green tech</div><div class="sub">windmills & solar</div></div>
+    <div class="su-tile"><div class="ic">🤖</div><div class="lb">AI helper</div><div class="sub">unlocks your seeds</div></div>
+  </div>
+  <button class="su-start" onclick="startGarden()">Start planting 🌿</button>
+</div>
+<header>
+  <button class="btn-home" onclick="goHome()" aria-label="Home">&#8592;</button>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 40 40"><path d="M20 34 V16" stroke="#7a5a34" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M20 20 C20 12 12 9 6 10 C7 18 14 21 20 20Z" fill="#5cb85c"/><path d="M20 24 C20 16 28 13 34 14 C33 22 26 25 20 24Z" fill="#4faa4f"/></svg>
+  </div>
+  <div class="brand">
+    <h1>Sprout</h1>
+    <p>grow your own green garden</p>
+  </div>
+  <div class="counter"><span id="count-num">0</span>&nbsp;growing 🌱</div>
+  <div class="counter basket" title="Crops you've harvested">🧺&nbsp;<span id="harvest-num">0</span></div>
+  <button class="btn-icon" id="mute-btn" onclick="toggleMute()" aria-label="Turn sound on or off" title="Sound">🔊</button>
+  <button class="btn-weather" onclick="openWeatherHub()" title="Learn about big weather problems like acid rain and El Niño">⛈️ <span class="bw-label">Weather Hub</span></button>
+  <button class="btn-clear" onclick="clearGarden()" title="Start a fresh garden">Clear</button>
+</header>
+
+<div class="stage">
+  <div class="tray">
+    <div class="tray-title">Seeds 🔒</div>
+    <div id="palette"></div>
+  </div>
+
+  <div class="garden-wrap">
+    <div class="garden" id="garden">
+      <div class="sun"></div>
+      <div class="hint" id="hint">🔒 Seeds are locked! <b>Tell the AI</b> below what to grow —<br>it unlocks the seeds, then add a <b>sprinkler</b> to watch them <b>evolve</b>! 🤖→🌱→🧬→🌳</div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="ai-bar">
+      <div class="ai-row">
+        <div class="ai-avatar">🤖</div>
+        <input class="ai-input" id="ai-input" placeholder="Try: grow mushrooms — I'll unlock the seeds for you" autocomplete="off">
+        <button class="ai-send" id="ai-send" onclick="runAI()">Grow it</button>
+      </div>
+      <div class="ai-msg" id="ai-msg" role="status" aria-live="polite">Hi! I hold all the seeds 🌱 Tell me what to grow — "grow mushrooms" or "plant cactus and bamboo" — and I'll <b>unlock</b> those seeds. Add a sprinkler and watch them <b>evolve</b> through stages! 🧬</div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</div>
+
+<div id="weather-hub" role="dialog" aria-modal="true" aria-label="Weather Hub">
+  <div class="wh-top">
+    <button class="wh-back" onclick="closeWeatherHub()">&#8592; Back to garden</button>
+    <button class="wh-nav" onclick="openWasteHub()">♻️ Waste &amp; materials →</button>
+  </div>
+  <div class="wh-head">
+    <h2>Weather Hub — the big problems ⛈️</h2>
+    <p>The world faces some serious weather trouble. Here's what's really going on with things like acid rain and El Niño — and how a greener planet, like the one you build in Sprout, helps fix it.</p>
+  </div>
+  <div class="wh-grid">
+    <div class="wh-card" style="--c:#a9c34a"><div class="wh-emoji">🌧️</div><h3>Acid rain</h3><div class="wh-what">Rain that's turned sour and harmful.</div><div class="wh-why">When old power plants, factories and cars burn coal, oil and gas, they puff out gases like sulfur dioxide. Up in the clouds those gases mix with water and fall back down as acid rain — hurting trees, poisoning lakes and even eating away at stone statues.</div><div class="wh-help">🌱 Clean energy like the windmills and solar panels in Sprout makes power without burning any fuel — so those acid-making gases never leave the ground.</div></div>
+    <div class="wh-card" style="--c:#3f9dd6"><div class="wh-emoji">🌊</div><h3>El Niño</h3><div class="wh-what">An ocean mood-swing that shuffles the world's weather.</div><div class="wh-why">Every few years the winds over the Pacific weaken and let a huge patch of warm water spread east. That warm water shifts rain and storms everywhere — floods in some places, droughts in others. Its cool twin is called La Niña.</div><div class="wh-help">🌍 El Niño itself is natural, but a hotter planet makes its floods and droughts more extreme — so cutting pollution keeps things calmer.</div></div>
+    <div class="wh-card" style="--c:#e0993a"><div class="wh-emoji">🏜️</div><h3>Drought</h3><div class="wh-what">A long stretch with almost no rain.</div><div class="wh-why">Shifting wind patterns (sometimes driven by El Niño) and a warming climate dry the soil right out. Rivers shrink, crops fail, and wildfires spread far more easily.</div><div class="wh-help">🌱 In Sprout you learn plants can't grow without water. Real farmers fight drought with careful watering and tough, thirsty-day crops.</div></div>
+    <div class="wh-card" style="--c:#e0533a"><div class="wh-emoji">🥵</div><h3>Heatwaves</h3><div class="wh-what">Days and days of dangerous heat.</div><div class="wh-why">As the planet warms, heatwaves get hotter, longer and more common — hard on people, animals and thirsty plants alike.</div><div class="wh-help">🌳 Trees give shade and cool the air around them. A green, leafy city stays much cooler than one made of bare concrete.</div></div>
+    <div class="wh-card" style="--c:#7b6bd0"><div class="wh-emoji">🌀</div><h3>Extreme storms</h3><div class="wh-what">Bigger, wetter, more powerful storms.</div><div class="wh-why">Warm oceans hand storms extra energy, and warmer air holds more rain — so hurricanes, typhoons and floods can hit a lot harder.</div><div class="wh-help">🌍 Less pollution means a cooler ocean, and a cooler ocean means calmer, less destructive storms.</div></div>
+    <div class="wh-card" style="--c:#8a94a0"><div class="wh-emoji">🏭</div><h3>Smog (dirty air)</h3><div class="wh-what">A haze of dirty air hanging over a city.</div><div class="wh-why">Exhaust from cars and fuel-burning factories fills the air with tiny bits that are hard to breathe — and bad for plants too.</div><div class="wh-help">🌱 Clean energy plus lots of trees is the exact fix — the same green idea at the heart of your garden.</div></div>
+  </div>
+</div>
+
+<div id="waste-hub" role="dialog" aria-modal="true" aria-label="Waste and materials hub">
+  <div class="wh-top">
+    <button class="wh-back" onclick="closeWasteHub()">&#8592; Back to Weather Hub</button>
+  </div>
+  <div class="wh-head">
+    <h2>Waste &amp; materials ♻️</h2>
+    <p>Everything we throw away is made of something. Some materials are kind to the planet and go around again — others stick around for hundreds of years. Here's how to tell them apart.</p>
+  </div>
+  <div class="wh-section first">🌍 Kind to the planet</div>
+  <div class="wh-grid">
+    <div class="wh-card" style="--c:#6cbf59"><div class="wh-emoji">📦</div><h3>Paper &amp; cardboard</h3><div class="wh-what">Made from trees, and it breaks down naturally.</div><div class="wh-why">Left outside it rots away in weeks instead of centuries, and it can be melted back into fresh paper again and again.</div><div class="wh-help">♻️ Pop it in the recycling — one sheet can become new paper up to 7 times.</div></div>
+    <div class="wh-card" style="--c:#4fb0c4"><div class="wh-emoji">🫙</div><h3>Glass</h3><div class="wh-what">Melts down and reforms with nothing lost.</div><div class="wh-why">A glass jar can be recycled endlessly — the same glass becomes a new bottle over and over with no drop in quality.</div><div class="wh-help">♻️ Rinse it and recycle — one bottle can loop around forever.</div></div>
+    <div class="wh-card" style="--c:#c9a24b"><div class="wh-emoji">🥫</div><h3>Metal cans</h3><div class="wh-what">Aluminium and steel recycle over and over.</div><div class="wh-why">Making a can from a recycled one uses only a fraction of the energy of digging up and melting fresh metal.</div><div class="wh-help">♻️ Recycling one can saves enough energy to run a TV for about 3 hours.</div></div>
+    <div class="wh-card" style="--c:#8bc34a"><div class="wh-emoji">🍎</div><h3>Food scraps</h3><div class="wh-what">They turn straight back into soil.</div><div class="wh-why">Peels, cores and leaves rot down into dark, rich compost that plants love — nature's own recycling.</div><div class="wh-help">🌱 Compost them and feed a garden, just like the one you grow here.</div></div>
+  </div>
+  <div class="wh-section">⚠️ Tough on the planet</div>
+  <div class="wh-grid">
+    <div class="wh-card" style="--c:#e0533a"><div class="wh-emoji">🥤</div><h3>Single-use plastic</h3><div class="wh-what">Used for minutes, then hangs around for centuries.</div><div class="wh-why">A plastic cup or straw can take roughly 500 years to break down, and a lot of it ends up in rivers and oceans.</div><div class="wh-help">✅ Swap it for a reusable bottle or cup you fill again and again.</div></div>
+    <div class="wh-card" style="--c:#b3701f"><div class="wh-emoji">🍔</div><h3>Styrofoam</h3><div class="wh-what">Crumbles into tiny bits that never fully vanish.</div><div class="wh-why">Most recycling centres can't take it, so it breaks into little pieces that animals mistake for food.</div><div class="wh-help">✅ Choose paper or card takeaway boxes instead.</div></div>
+    <div class="wh-card" style="--c:#3f9d8f"><div class="wh-emoji">🧊</div><h3>Thermocol</h3><div class="wh-what">The white packing foam around new gadgets.</div><div class="wh-why">It's a cousin of styrofoam — a puffed-up plastic foam. It barely ever breaks down, snaps into tiny white beads that blow everywhere, and gives off nasty smoke if it's burned.</div><div class="wh-help">✅ Reuse it for craft or hand it back with the shop's packaging — and pick paper or moulded-pulp packing when you can.</div></div>
+    <div class="wh-card" style="--c:#8a94a0"><div class="wh-emoji">🛍️</div><h3>Plastic bags</h3><div class="wh-what">Light enough to blow into rivers and seas.</div><div class="wh-why">They tangle up sea creatures, and to a hungry turtle a floating bag can look just like a jellyfish.</div><div class="wh-help">✅ Carry a cloth or reusable bag when you shop.</div></div>
+    <div class="wh-card" style="--c:#7b6bd0"><div class="wh-emoji">🔋</div><h3>Batteries &amp; e-waste</h3><div class="wh-what">Packed with toxic chemicals and metals.</div><div class="wh-why">Old batteries, phones and gadgets can leak poisons into soil and water if they're just thrown in the bin.</div><div class="wh-help">✅ Never the normal bin — take them to a special recycling drop-off.</div></div>
+  </div>
+</div>
+
+<script>
+/* ========== SPRITE DRAWINGS ========== */
+const SVG = {
+  seed:(s)=>`<svg width="${s}" height="${s*.7}" viewBox="0 0 40 28"><path d="M6 24 Q20 30 34 24" stroke="#7a5330" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="20" cy="24" rx="15" ry="3" fill="#a97a45" opacity=".45"/><ellipse cx="20" cy="17" rx="6" ry="8" fill="#b07d42" stroke="#7c5228" stroke-width="1.5"/><path d="M20 11 Q23 16 20 22" stroke="#7c5228" stroke-width="1.2" fill="none"/></svg>`,
+  sprout:(s)=>`<svg width="${s*.7}" height="${s}" viewBox="0 0 28 40"><ellipse cx="14" cy="37" rx="11" ry="3" fill="#a97a45" opacity=".4"/><path d="M14 38 V22" stroke="#4a9a3f" stroke-width="2.5" stroke-linecap="round"/><path d="M14 27 Q4 25 3 16 Q12 15 14 27Z" fill="#5cb85c"/><path d="M14 23 Q24 21 25 12 Q16 13 14 23Z" fill="#6cc46c"/></svg>`,
+  plant:(s)=>`<svg width="${s*.8}" height="${s}" viewBox="0 0 34 42"><ellipse cx="17" cy="39" rx="12" ry="3" fill="#a97a45" opacity=".35"/><path d="M17 40 V15" stroke="#3f8a37" stroke-width="3" stroke-linecap="round"/><path d="M17 30 Q5 28 3 18 Q14 17 17 30Z" fill="#5cb85c"/><path d="M17 26 Q29 24 31 14 Q20 13 17 26Z" fill="#6cc46c"/><path d="M17 20 Q9 16 9 8 Q17 9 17 20Z" fill="#5cb85c"/><circle cx="17" cy="9" r="4" fill="#6cc46c"/></svg>`,
+  tree:(s)=>`<svg width="${s}" height="${s*1.25}" viewBox="0 0 60 75"><rect x="26" y="42" width="8" height="30" rx="3" fill="#8a6239"/><circle cx="30" cy="30" r="22" fill="#5cb85c"/><circle cx="16" cy="36" r="14" fill="#4faa4f"/><circle cx="44" cy="36" r="14" fill="#4faa4f"/><circle cx="30" cy="22" r="15" fill="#6cc46c"/></svg>`,
+  bigtree:(s)=>`<svg width="${s}" height="${s*1.3}" viewBox="0 0 84 108"><rect x="37" y="62" width="10" height="44" rx="4" fill="#7a5330"/><path d="M42 80 L30 68 M42 74 L54 62" stroke="#7a5330" stroke-width="5" stroke-linecap="round"/><circle cx="42" cy="36" r="27" fill="#4faa4f"/><circle cx="20" cy="48" r="18" fill="#5cb85c"/><circle cx="64" cy="48" r="18" fill="#5cb85c"/><circle cx="42" cy="22" r="19" fill="#6cc46c"/><circle cx="28" cy="30" r="14" fill="#6cc46c"/><circle cx="56" cy="32" r="13" fill="#4faa4f"/></svg>`,
+  ancienttree:(s)=>`<svg width="${s*1.1}" height="${s*1.4}" viewBox="0 0 96 120"><rect x="40" y="68" width="16" height="50" rx="5" fill="#6b4423"/><path d="M48 90 L28 74 M48 82 L68 66" stroke="#6b4423" stroke-width="7" stroke-linecap="round"/><path d="M48 118 Q30 118 22 108" stroke="#6b4423" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M48 118 Q66 118 74 108" stroke="#6b4423" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="48" cy="38" r="30" fill="#3c8a3f"/><circle cx="22" cy="52" r="20" fill="#4faa4f"/><circle cx="74" cy="52" r="20" fill="#4faa4f"/><circle cx="48" cy="22" r="22" fill="#5cb85c"/><circle cx="30" cy="30" r="16" fill="#6cc46c"/><circle cx="66" cy="34" r="15" fill="#4faa4f"/><circle cx="14" cy="42" r="12" fill="#5cb85c"/><circle cx="82" cy="44" r="12" fill="#5cb85c"/><g fill="#f7c948" opacity=".7"><circle cx="20" cy="46" r="2"/><circle cx="72" cy="48" r="2"/><circle cx="38" cy="24" r="2"/><circle cx="58" cy="28" r="2"/></g></svg>`,
+  /* corn evolution chain */
+  cornstalk:(s)=>`<svg width="${s*.55}" height="${s*1.2}" viewBox="0 0 30 72"><path d="M15 70 V18" stroke="#4a9a3f" stroke-width="4" stroke-linecap="round"/><path d="M15 52 q-13-4-14 7 q13 2 14-7Z" fill="#5cb85c"/><path d="M15 38 q13-4 14 7 q-13 2-14-7Z" fill="#5cb85c"/><path d="M15 26 q-11-3-12 6 q11 2 12-6Z" fill="#6cc46c"/></svg>`,
+  corntassel:(s)=>`<svg width="${s*.55}" height="${s*1.25}" viewBox="0 0 34 76"><path d="M17 74 V22" stroke="#4a9a3f" stroke-width="4" stroke-linecap="round"/><path d="M17 54 q-14-4-15 8 q14 2 15-8Z" fill="#5cb85c"/><path d="M17 40 q14-4 15 8 q-14 2-15-8Z" fill="#5cb85c"/><ellipse cx="17" cy="28" rx="5" ry="10" fill="#d4e8a0" stroke="#b5cc7a" stroke-width="1"/><path d="M17 16 q-4-8-6-12 M17 16 q0-9 0-13 M17 16 q4-8 6-12" stroke="#c99a3a" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>`,
+  corn:(s)=>`<svg width="${s*.55}" height="${s*1.25}" viewBox="0 0 34 76"><path d="M17 74 V26" stroke="#4a9a3f" stroke-width="4" stroke-linecap="round"/><path d="M17 54 q-14-4-15 8 q14 2 15-8Z" fill="#5cb85c"/><path d="M17 40 q14-4 15 8 q-14 2-15-8Z" fill="#5cb85c"/><ellipse cx="17" cy="18" rx="9" ry="18" fill="#f7c948"/><g fill="#e0a91b"><circle cx="13" cy="10" r="1.6"/><circle cx="21" cy="10" r="1.6"/><circle cx="13" cy="18" r="1.6"/><circle cx="21" cy="18" r="1.6"/><circle cx="17" cy="14" r="1.6"/><circle cx="17" cy="24" r="1.6"/></g></svg>`,
+  /* sunflower evolution chain */
+  sunstalk:(s)=>`<svg width="${s*.5}" height="${s*1.1}" viewBox="0 0 32 68"><rect x="14" y="24" width="4" height="42" rx="2" fill="#4a9a3f"/><path d="M10 40 q-8-2-9 6 q8 2 9-6Z" fill="#5cb85c"/><path d="M22 32 q8-2 9 6 q-8 2-9-6Z" fill="#5cb85c"/><path d="M10 52 q-7-1-8 5 q7 2 8-5Z" fill="#6cc46c"/></svg>`,
+  sunbud:(s)=>`<svg width="${s*.6}" height="${s*1.15}" viewBox="0 0 38 72"><rect x="17" y="30" width="4" height="40" rx="2" fill="#4a9a3f"/><path d="M12 44 q-9-2-10 6 q9 3 10-6Z" fill="#5cb85c"/><ellipse cx="19" cy="22" rx="10" ry="12" fill="#7ab84a"/><path d="M19 12 C14 14 11 20 13 28 M19 12 C24 14 27 20 25 28" stroke="#5fa03a" stroke-width="1.5" fill="none"/><circle cx="19" cy="20" r="4" fill="#e8c83a" opacity=".6"/></svg>`,
+  sunflower:(s)=>`<svg width="${s*.8}" height="${s*1.15}" viewBox="0 0 52 72"><rect x="24" y="32" width="4" height="38" rx="2" fill="#4a9a3f"/><path d="M14 44 q-9-2-10 6 q9 3 10-6Z" fill="#5cb85c"/><g transform="translate(26,20)"><g fill="#f7b500"><ellipse cx="0" cy="-16" rx="5" ry="10"/><ellipse cx="0" cy="16" rx="5" ry="10"/><ellipse cx="-16" cy="0" rx="10" ry="5"/><ellipse cx="16" cy="0" rx="10" ry="5"/><ellipse cx="-11" cy="-11" rx="7" ry="9" transform="rotate(45)"/><ellipse cx="11" cy="-11" rx="9" ry="7" transform="rotate(45)"/></g><circle r="11" fill="#7a4a1e"/></g></svg>`,
+  /* tomato evolution chain */
+  tomatovine:(s)=>`<svg width="${s*.8}" height="${s}" viewBox="0 0 52 58"><path d="M10 56 C8 38 10 24 16 16" stroke="#4a9a3f" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M42 56 C44 38 42 24 36 16" stroke="#4a9a3f" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M16 16 l5 5 5-5 5 5 5-5" stroke="#4faa4f" stroke-width="2.5" fill="none"/><circle cx="20" cy="28" r="4" fill="#6cc46c"/><circle cx="34" cy="32" r="4" fill="#6cc46c"/></svg>`,
+  greentomat:(s)=>`<svg width="${s*.85}" height="${s}" viewBox="0 0 56 60"><path d="M12 58 C6 40 8 22 14 14" stroke="#4a9a3f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M44 58 C50 40 48 22 42 14" stroke="#4a9a3f" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="20" cy="40" r="9" fill="#7ab84a"/><circle cx="38" cy="44" r="8" fill="#7ab84a"/><circle cx="30" cy="32" r="7" fill="#8cc85c"/><path d="M18 14 l6 6 6-6 6 6 6-6" stroke="#4faa4f" stroke-width="3" fill="none"/></svg>`,
+  tomato:(s)=>`<svg width="${s*.85}" height="${s}" viewBox="0 0 56 60"><path d="M12 58 C6 40 8 22 14 14" stroke="#4a9a3f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M44 58 C50 40 48 22 42 14" stroke="#4a9a3f" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="20" cy="40" r="10" fill="#e23c3c"/><circle cx="38" cy="44" r="9" fill="#e23c3c"/><circle cx="30" cy="30" r="8" fill="#f05555"/><path d="M18 14 l6 6 6-6 6 6 6-6" stroke="#4faa4f" stroke-width="3" fill="none"/></svg>`,
+  /* carrot evolution */
+  carrottop:(s)=>`<svg width="${s*.7}" height="${s*.8}" viewBox="0 0 40 46"><ellipse cx="20" cy="42" rx="14" ry="3" fill="#a97a45" opacity=".4"/><path d="M20 42 V30" stroke="#f28c28" stroke-width="3" fill="none" stroke-linecap="round" opacity=".4"/><path d="M20 30 C12 14 4 10 2 6 C10 8 16 16 20 30Z" fill="#4faa4f"/><path d="M20 30 C20 12 20 4 20 2 C24 10 22 20 20 30Z" fill="#5cb85c"/><path d="M20 30 C28 14 36 10 38 6 C30 8 24 16 20 30Z" fill="#4faa4f"/><path d="M14 20 C8 14 4 16 2 14" stroke="#5cb85c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M26 20 C32 14 36 16 38 14" stroke="#5cb85c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+  carrot:(s)=>`<svg width="${s*.7}" height="${s*1.1}" viewBox="0 0 40 62"><path d="M20 22 L12 58 Q20 64 28 58 Z" fill="#f28c28"/><path d="M20 30 h6 M18 40 h7 M20 48 h4" stroke="#d97615" stroke-width="1.5"/><path d="M20 22 C12 10 4 8 2 4 C10 6 16 12 20 22Z" fill="#4faa4f"/><path d="M20 22 C20 8 20 2 20 0 C24 8 22 16 20 22Z" fill="#5cb85c"/><path d="M20 22 C28 10 36 8 38 4 C30 6 24 12 20 22Z" fill="#4faa4f"/></svg>`,
+  /* strawberry evolution */
+  strawleaf:(s)=>`<svg width="${s*.65}" height="${s*.7}" viewBox="0 0 38 42"><ellipse cx="19" cy="39" rx="14" ry="3" fill="#a97a45" opacity=".4"/><path d="M19 40 V28" stroke="#4a9a3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="19" cy="24" r="8" fill="#5cb85c"/><circle cx="12" cy="28" r="6" fill="#4faa4f"/><circle cx="26" cy="28" r="6" fill="#4faa4f"/><circle cx="19" cy="30" r="5" fill="#6cc46c"/></svg>`,
+  strawflower:(s)=>`<svg width="${s*.7}" height="${s*.8}" viewBox="0 0 42 48"><ellipse cx="21" cy="45" rx="14" ry="3" fill="#a97a45" opacity=".4"/><path d="M21 46 V28" stroke="#4a9a3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="21" cy="24" r="8" fill="#5cb85c"/><circle cx="14" cy="28" r="6" fill="#4faa4f"/><circle cx="28" cy="28" r="6" fill="#4faa4f"/><g><circle cx="16" cy="18" r="4" fill="#fff"/><circle cx="26" cy="18" r="4" fill="#fff"/><circle cx="21" cy="14" r="4" fill="#fff"/><circle cx="16" cy="18" r="1.5" fill="#f7c948"/><circle cx="26" cy="18" r="1.5" fill="#f7c948"/><circle cx="21" cy="14" r="1.5" fill="#f7c948"/></g></svg>`,
+  strawberry:(s)=>`<svg width="${s*.7}" height="${s*.95}" viewBox="0 0 44 60"><path d="M22 12 C10 12 6 24 10 36 C13 48 22 56 22 56 C22 56 31 48 34 36 C38 24 34 12 22 12Z" fill="#e8425b"/><g fill="#fff2c2"><circle cx="18" cy="26" r="1.6"/><circle cx="26" cy="28" r="1.6"/><circle cx="22" cy="36" r="1.6"/><circle cx="15" cy="36" r="1.6"/><circle cx="29" cy="37" r="1.6"/><circle cx="22" cy="46" r="1.6"/></g><path d="M22 12 l-8-6 M22 12 l0-8 M22 12 l8-6" stroke="#4faa4f" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="8" r="4" fill="#4faa4f"/></svg>`,
+  /* mushroom evolution chain */
+  spore:(s)=>`<svg width="${s*.5}" height="${s*.4}" viewBox="0 0 28 22"><ellipse cx="14" cy="19" rx="11" ry="3" fill="#a97a45" opacity=".4"/><circle cx="14" cy="16" r="4" fill="#8a6e50"/><circle cx="14" cy="16" r="2.5" fill="#a07a5a"/><circle cx="10" cy="14" r="1.5" fill="#8a6e50" opacity=".5"/><circle cx="18" cy="18" r="1.5" fill="#8a6e50" opacity=".5"/></svg>`,
+  mycelium:(s)=>`<svg width="${s*.7}" height="${s*.5}" viewBox="0 0 40 28"><ellipse cx="20" cy="25" rx="16" ry="3" fill="#a97a45" opacity=".4"/><g stroke="#e8e0d4" stroke-width="1.5" fill="none" opacity=".9"><path d="M20 24 Q14 18 8 20 M20 24 Q26 16 32 18 M20 24 Q20 16 16 12 M20 24 Q22 14 28 10 M12 20 Q8 14 6 10 M30 18 Q34 12 36 8"/></g><g fill="#f0e8dc"><circle cx="8" cy="20" r="2"/><circle cx="32" cy="18" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="28" cy="10" r="2"/><circle cx="6" cy="10" r="1.5"/><circle cx="36" cy="8" r="1.5"/></g></svg>`,
+  tinymush:(s)=>`<svg width="${s*.5}" height="${s*.65}" viewBox="0 0 28 38"><ellipse cx="14" cy="35" rx="11" ry="3" fill="#a97a45" opacity=".4"/><rect x="12" y="22" width="4" height="14" rx="2" fill="#f0e8dc"/><ellipse cx="14" cy="22" rx="9" ry="7" fill="#d4856a"/><ellipse cx="14" cy="20" rx="8" ry="5" fill="#e09880"/><g fill="#f0e8dc" opacity=".7"><circle cx="10" cy="20" r="1.5"/><circle cx="18" cy="22" r="1.5"/><circle cx="14" cy="18" r="1"/></g></svg>`,
+  mushroom:(s)=>`<svg width="${s*.65}" height="${s*.8}" viewBox="0 0 38 48"><ellipse cx="19" cy="45" rx="14" ry="3" fill="#a97a45" opacity=".35"/><rect x="16" y="28" width="6" height="18" rx="3" fill="#f0e8dc"/><ellipse cx="19" cy="28" rx="14" ry="10" fill="#c96b4f"/><ellipse cx="19" cy="26" rx="12" ry="7" fill="#d4856a"/><g fill="#f0e8dc" opacity=".8"><circle cx="12" cy="26" r="2.5"/><circle cx="26" cy="28" r="2.5"/><circle cx="19" cy="22" r="2"/><circle cx="8" cy="30" r="1.5"/><circle cx="30" cy="30" r="1.5"/></g></svg>`,
+  glowmush:(s)=>`<svg width="${s*.75}" height="${s*.9}" viewBox="0 0 44 54"><defs><radialGradient id="gm${s|0}"><stop offset="0%" stop-color="#a8f0a0" stop-opacity=".5"/><stop offset="100%" stop-color="#a8f0a0" stop-opacity="0"/></radialGradient></defs><ellipse cx="22" cy="51" rx="16" ry="3" fill="#a97a45" opacity=".35"/><circle cx="22" cy="30" r="20" fill="url(#gm${s|0})"/><rect x="19" y="32" width="6" height="20" rx="3" fill="#e8f0dc"/><ellipse cx="22" cy="32" rx="16" ry="12" fill="#3aaa6a"/><ellipse cx="22" cy="30" rx="14" ry="9" fill="#4fc88a"/><g fill="#a8f0a0" opacity=".9"><circle cx="14" cy="30" r="3"/><circle cx="30" cy="32" r="3"/><circle cx="22" cy="26" r="2.5"/><circle cx="9" cy="34" r="2"/><circle cx="35" cy="34" r="2"/></g><g fill="#d0ffcc" opacity=".6"><circle cx="16" cy="28" r="1"/><circle cx="28" cy="30" r="1"/></g></svg>`,
+  /* cactus evolution chain */
+  tinycact:(s)=>`<svg width="${s*.4}" height="${s*.55}" viewBox="0 0 24 32"><ellipse cx="12" cy="29" rx="9" ry="3" fill="#c9b888" opacity=".5"/><ellipse cx="12" cy="20" rx="6" ry="10" fill="#6aaa4a"/><ellipse cx="12" cy="20" rx="5" ry="9" fill="#7abb5a"/><g stroke="#5a9a3a" stroke-width=".8" opacity=".6"><line x1="8" y1="16" x2="16" y2="16"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="9" y1="24" x2="15" y2="24"/></g></svg>`,
+  smallcact:(s)=>`<svg width="${s*.5}" height="${s*.75}" viewBox="0 0 30 44"><ellipse cx="15" cy="41" rx="11" ry="3" fill="#c9b888" opacity=".5"/><ellipse cx="15" cy="26" rx="7" ry="16" fill="#5a9a3a"/><ellipse cx="15" cy="26" rx="6" ry="15" fill="#6aaa4a"/><path d="M8 22 Q2 20 2 26 Q4 30 8 28" fill="#5a9a3a"/><g stroke="#4a8a30" stroke-width=".8" opacity=".5"><line x1="10" y1="16" x2="20" y2="16"/><line x1="9" y1="22" x2="21" y2="22"/><line x1="10" y1="28" x2="20" y2="28"/><line x1="10" y1="34" x2="20" y2="34"/></g></svg>`,
+  cactus:(s)=>`<svg width="${s*.6}" height="${s*.9}" viewBox="0 0 36 54"><ellipse cx="18" cy="51" rx="13" ry="3" fill="#c9b888" opacity=".5"/><ellipse cx="18" cy="30" rx="8" ry="22" fill="#4a8a30"/><ellipse cx="18" cy="30" rx="7" ry="21" fill="#5a9a3a"/><path d="M10 26 Q2 22 2 30 Q4 38 10 34" fill="#4a8a30"/><path d="M26 20 Q34 16 34 24 Q32 32 26 28" fill="#4a8a30"/><g stroke="#3a7a20" stroke-width="1" opacity=".4"><line x1="12" y1="16" x2="24" y2="16"/><line x1="11" y1="24" x2="25" y2="24"/><line x1="11" y1="32" x2="25" y2="32"/><line x1="12" y1="40" x2="24" y2="40"/></g></svg>`,
+  flowercact:(s)=>`<svg width="${s*.65}" height="${s}" viewBox="0 0 40 60"><ellipse cx="20" cy="57" rx="14" ry="3" fill="#c9b888" opacity=".5"/><ellipse cx="20" cy="34" rx="9" ry="24" fill="#4a8a30"/><ellipse cx="20" cy="34" rx="8" ry="23" fill="#5a9a3a"/><path d="M11 28 Q2 24 2 34 Q5 42 11 38" fill="#4a8a30"/><path d="M29 22 Q38 18 38 28 Q35 36 29 32" fill="#4a8a30"/><g stroke="#3a7a20" stroke-width="1" opacity=".4"><line x1="13" y1="18" x2="27" y2="18"/><line x1="12" y1="28" x2="28" y2="28"/><line x1="12" y1="38" x2="28" y2="38"/><line x1="13" y1="46" x2="27" y2="46"/></g><g><circle cx="20" cy="10" r="5" fill="#f06a92"/><circle cx="16" cy="8" r="3" fill="#f58aa9"/><circle cx="24" cy="8" r="3" fill="#f58aa9"/><circle cx="20" cy="6" r="3" fill="#f58aa9"/><circle cx="20" cy="10" r="2.5" fill="#ffd24d"/></g><g><circle cx="32" cy="20" r="3.5" fill="#f7c948"/><circle cx="30" cy="18" r="2" fill="#ffd24d"/><circle cx="34" cy="18" r="2" fill="#ffd24d"/><circle cx="32" cy="20" r="1.5" fill="#fff"/></g></svg>`,
+  /* bamboo evolution chain */
+  bambshoot:(s)=>`<svg width="${s*.4}" height="${s*.6}" viewBox="0 0 24 36"><ellipse cx="12" cy="33" rx="9" ry="3" fill="#a97a45" opacity=".4"/><path d="M12 34 V16" stroke="#8ab84a" stroke-width="4" stroke-linecap="round"/><path d="M12 16 Q6 10 4 6" stroke="#8ab84a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M12 16 Q18 10 20 6" stroke="#8ab84a" stroke-width="3" fill="none" stroke-linecap="round"/><line x1="10" y1="26" x2="14" y2="26" stroke="#6a9a30" stroke-width="1.5"/></svg>`,
+  bamboo:(s)=>`<svg width="${s*.55}" height="${s*1.1}" viewBox="0 0 30 66"><ellipse cx="15" cy="63" rx="11" ry="3" fill="#a97a45" opacity=".4"/><path d="M11 64 V14" stroke="#8ab84a" stroke-width="5" stroke-linecap="round"/><path d="M19 64 V20" stroke="#7aa83f" stroke-width="5" stroke-linecap="round"/><g stroke="#5f8a30" stroke-width="1.5"><line x1="8" y1="54" x2="14" y2="54"/><line x1="8" y1="42" x2="14" y2="42"/><line x1="8" y1="30" x2="14" y2="30"/><line x1="16" y1="50" x2="22" y2="50"/><line x1="16" y1="38" x2="22" y2="38"/></g><path d="M11 14 q-6-6-10-4 M11 14 q4-8 10-6" stroke="#8ab84a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M19 20 q6-5 10-3" stroke="#7aa83f" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+  tallbamb:(s)=>`<svg width="${s*.8}" height="${s*1.3}" viewBox="0 0 48 80"><ellipse cx="24" cy="77" rx="18" ry="3" fill="#a97a45" opacity=".35"/><path d="M10 78 V10" stroke="#8ab84a" stroke-width="5" stroke-linecap="round"/><path d="M20 78 V14" stroke="#7aa83f" stroke-width="5" stroke-linecap="round"/><path d="M30 78 V18" stroke="#8ab84a" stroke-width="5" stroke-linecap="round"/><path d="M38 78 V24" stroke="#7aa83f" stroke-width="4.5" stroke-linecap="round"/><g stroke="#5f8a30" stroke-width="1.5"><line x1="7" y1="60" x2="13" y2="60"/><line x1="7" y1="42" x2="13" y2="42"/><line x1="7" y1="26" x2="13" y2="26"/><line x1="17" y1="54" x2="23" y2="54"/><line x1="17" y1="38" x2="23" y2="38"/><line x1="27" y1="58" x2="33" y2="58"/><line x1="27" y1="42" x2="33" y2="42"/><line x1="35" y1="52" x2="41" y2="52"/></g><path d="M10 10 q-6-5-10-3 M10 10 q4-7 9-5" stroke="#8ab84a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M20 14 q-5-6-8-4 M20 14 q5-6 9-4" stroke="#7aa83f" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M30 18 q-4-5-7-3 M30 18 q5-5 8-3" stroke="#8ab84a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M38 24 q4-5 8-3" stroke="#7aa83f" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+  /* other plants */
+  grain:(s)=>`<svg width="${s*.85}" height="${s*.7}" viewBox="0 0 44 34"><ellipse cx="22" cy="31" rx="17" ry="3" fill="#a97a45" opacity=".4"/><path d="M6 31 Q22 17 38 31Z" fill="#e0b56b" stroke="#c69a4e" stroke-width="1.5"/><g fill="#c69a4e"><ellipse cx="15" cy="27" rx="2" ry="3"/><ellipse cx="22" cy="24" rx="2" ry="3"/><ellipse cx="29" cy="27" rx="2" ry="3"/></g></svg>`,
+  wheat:(s)=>`<svg width="${s*.7}" height="${s*1.25}" viewBox="0 0 30 76"><path d="M15 74 V26" stroke="#c99a3a" stroke-width="2.5" stroke-linecap="round"/><path d="M15 44 q-9-3-11-11 M15 54 q9-3 11-11" stroke="#caa23f" stroke-width="2" fill="none"/><g fill="#e8c15a" stroke="#caa23f" stroke-width="1"><ellipse cx="15" cy="10" rx="4" ry="8"/><ellipse cx="9" cy="17" rx="3.5" ry="6.5" transform="rotate(-25 9 17)"/><ellipse cx="21" cy="17" rx="3.5" ry="6.5" transform="rotate(25 21 17)"/><ellipse cx="9" cy="27" rx="3.5" ry="6.5" transform="rotate(-25 9 27)"/><ellipse cx="21" cy="27" rx="3.5" ry="6.5" transform="rotate(25 21 27)"/></g></svg>`,
+  dough:(s)=>`<svg width="${s*.85}" height="${s*.7}" viewBox="0 0 44 34"><ellipse cx="22" cy="31" rx="18" ry="3" fill="#a97a45" opacity=".35"/><ellipse cx="22" cy="22" rx="17" ry="11" fill="#f0dcb0" stroke="#d9be86" stroke-width="1.5"/><circle cx="15" cy="20" r="1.5" fill="#d9be86"/><circle cx="28" cy="24" r="1.5" fill="#d9be86"/><circle cx="23" cy="17" r="1.5" fill="#d9be86"/></svg>`,
+  gluten:(s)=>`<svg width="${s*.9}" height="${s*.8}" viewBox="0 0 48 40"><ellipse cx="24" cy="36" rx="18" ry="3" fill="#a97a45" opacity=".3"/><path d="M8 22 Q24 6 40 22 Q40 34 24 34 Q8 34 8 22Z" fill="#e9cf98" stroke="#d3b371" stroke-width="1.5"/><path d="M14 24 Q24 16 34 24 M16 28 Q24 22 32 28" stroke="#cdab68" stroke-width="1.5" fill="none"/><path d="M40 22 q6-2 8 2 M8 22 q-6-2-8 2" stroke="#e9cf98" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  bush:(s)=>`<svg width="${s}" height="${s*.7}" viewBox="0 0 70 48"><circle cx="20" cy="30" r="16" fill="#4faa4f"/><circle cx="48" cy="30" r="16" fill="#4faa4f"/><circle cx="34" cy="22" r="17" fill="#5cb85c"/><circle cx="28" cy="20" r="3" fill="#f7c948"/><circle cx="44" cy="26" r="3" fill="#f7c948"/></svg>`,
+  flower:(s)=>`<svg width="${s*.7}" height="${s*1.1}" viewBox="0 0 42 66"><rect x="19" y="30" width="4" height="34" rx="2" fill="#4a9a3f"/><path d="M12 40 q-8-2-9 6 q8 3 9-6Z" fill="#5cb85c"/><g><circle cx="21" cy="18" r="9" fill="#f06a92"/><circle cx="21" cy="8" r="6" fill="#f58aa9"/><circle cx="31" cy="15" r="6" fill="#f58aa9"/><circle cx="27" cy="26" r="6" fill="#f58aa9"/><circle cx="15" cy="26" r="6" fill="#f58aa9"/><circle cx="11" cy="15" r="6" fill="#f58aa9"/><circle cx="21" cy="18" r="5" fill="#ffd24d"/></g></svg>`,
+  tulip:(s)=>`<svg width="${s*.6}" height="${s*1.1}" viewBox="0 0 36 66"><rect x="16" y="26" width="4" height="38" rx="2" fill="#4a9a3f"/><path d="M9 30 q-7 0-8 8 q7 1 8-8Z" fill="#5cb85c"/><path d="M18 6 C10 8 8 20 10 28 L26 28 C28 20 26 8 18 6Z" fill="#e0567e"/><path d="M18 6 C15 12 15 22 15 28 M18 6 C21 12 21 22 21 28" stroke="#c7466c" stroke-width="1.5" fill="none"/></svg>`,
+  butterfly:(s)=>`<svg width="${s*.7}" height="${s*.6}" viewBox="0 0 44 38"><path d="M22 8 v22" stroke="#5a3a1a" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="11" ry="9" fill="#f58aa9"/><ellipse cx="12" cy="26" rx="9" ry="8" fill="#f06a92"/><ellipse cx="32" cy="12" rx="11" ry="9" fill="#f58aa9"/><ellipse cx="32" cy="26" rx="9" ry="8" fill="#f06a92"/><circle cx="12" cy="12" r="3" fill="#fff"/><circle cx="32" cy="12" r="3" fill="#fff"/></svg>`,
+  windmill:(s)=>`<svg width="${s*.95}" height="${s*1.45}" viewBox="0 0 60 92"><polygon points="27,32 33,32 31,90 29,90" fill="#e6e1d4"/><rect x="25" y="88" width="10" height="3" rx="1" fill="#cfc9bb"/><g class="blades"><g fill="#dcefff" stroke="#93bcdf" stroke-width="1.3"><path d="M30 30 L27 5 Q30 1 33 5 Z"/><path d="M30 30 L27 5 Q30 1 33 5 Z" transform="rotate(120 30 30)"/><path d="M30 30 L27 5 Q30 1 33 5 Z" transform="rotate(240 30 30)"/></g></g><circle cx="30" cy="30" r="4.5" fill="#6f8aa0"/></svg>`,
+  solar:(s)=>`<svg width="${s}" height="${s*.92}" viewBox="0 0 64 58"><rect x="30" y="33" width="4" height="23" fill="#9aa0a6"/><rect x="22" y="54" width="20" height="3" rx="1" fill="#9aa0a6"/><g transform="translate(0,2) skewX(-10)"><rect x="9" y="7" width="44" height="26" rx="2" fill="#22527d" stroke="#173b5c" stroke-width="1.5"/><g stroke="#4d84b3" stroke-width="1"><line x1="20" y1="7" x2="20" y2="33"/><line x1="31" y1="7" x2="31" y2="33"/><line x1="42" y1="7" x2="42" y2="33"/><line x1="9" y1="16" x2="53" y2="16"/><line x1="9" y1="25" x2="53" y2="25"/></g></g></svg>`,
+  sprinkler:(s)=>`<svg width="${s*.9}" height="${s}" viewBox="0 0 56 60"><rect x="24" y="30" width="8" height="30" rx="2" fill="#8a8f96"/><rect x="14" y="26" width="28" height="8" rx="4" fill="#6f757c"/><g fill="#7fc4e8" class="spray"><circle cx="10" cy="20" r="2.5"/><circle cx="6" cy="14" r="2"/><circle cx="46" cy="20" r="2.5"/><circle cx="50" cy="14" r="2"/><circle cx="28" cy="9" r="2.5"/><circle cx="28" cy="3" r="2"/><circle cx="18" cy="14" r="2"/><circle cx="38" cy="14" r="2"/></g></svg>`,
+  greenhouse:(s)=>`<svg width="${s*1.05}" height="${s}" viewBox="0 0 68 60"><polygon points="34,6 60,22 60,56 8,56 8,22" fill="#eaf6ff" stroke="#a9c9dd" stroke-width="2"/><polygon points="34,6 60,22 8,22" fill="#d6ecf9" stroke="#a9c9dd" stroke-width="2"/><g stroke="#bcd6e6" stroke-width="1.5"><line x1="34" y1="22" x2="34" y2="56"/><line x1="21" y1="22" x2="21" y2="56"/><line x1="47" y1="22" x2="47" y2="56"/></g><path d="M26 56 V45" stroke="#4a9a3f" stroke-width="2.5"/><circle cx="26" cy="43" r="5" fill="#5cb85c"/><path d="M43 56 V47" stroke="#4a9a3f" stroke-width="2.5"/><circle cx="43" cy="45" r="4" fill="#6cc46c"/></svg>`,
+  cotton:(s)=>`<svg width="${s*.85}" height="${s*.8}" viewBox="0 0 44 40"><ellipse cx="22" cy="36" rx="16" ry="3" fill="#a97a45" opacity=".4"/><path d="M22 36 V18" stroke="#6b8f3a" stroke-width="2.5" stroke-linecap="round"/><g fill="#cdbfa6"><path d="M22 24 l-4 6 M22 24 l4 6 M14 22 l-3 6 M30 22 l3 6" stroke="#b7a988" stroke-width="1.5"/></g><g fill="#ffffff" stroke="#e4e4e4" stroke-width="1"><circle cx="22" cy="14" r="8"/><circle cx="13" cy="18" r="6.5"/><circle cx="31" cy="18" r="6.5"/><circle cx="22" cy="22" r="6.5"/></g></svg>`,
+  cloth:(s)=>`<svg width="${s*.9}" height="${s*.75}" viewBox="0 0 48 40"><ellipse cx="24" cy="36" rx="18" ry="3" fill="#a97a45" opacity=".3"/><rect x="8" y="20" width="32" height="14" rx="3" fill="#7cc0e8" stroke="#5aa6d4" stroke-width="1.5"/><rect x="11" y="13" width="26" height="10" rx="3" fill="#9ad0f0" stroke="#5aa6d4" stroke-width="1.5"/><path d="M11 18 h26" stroke="#5aa6d4" stroke-width="1" opacity=".55"/><path d="M8 27 h32" stroke="#5aa6d4" stroke-width="1" opacity=".55"/></svg>`,
+  cane:(s)=>`<svg width="${s*.7}" height="${s*1.2}" viewBox="0 0 34 74"><ellipse cx="17" cy="71" rx="13" ry="3" fill="#a97a45" opacity=".4"/><path d="M13 72 V15" stroke="#8ab84a" stroke-width="6" stroke-linecap="round"/><path d="M21 72 V22" stroke="#7aa83f" stroke-width="6" stroke-linecap="round"/><g stroke="#5f8a30" stroke-width="1.5"><path d="M10 60 h6 M10 48 h6 M10 36 h6 M10 24 h6 M18 60 h6 M18 48 h6 M18 36 h6"/></g><path d="M13 15 q-8-6-12-3 M13 15 q6-9 13-7 M21 22 q9-4 12 2" stroke="#8ab84a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  sugar:(s)=>`<svg width="${s*.85}" height="${s*.7}" viewBox="0 0 44 34"><ellipse cx="22" cy="31" rx="16" ry="3" fill="#a97a45" opacity=".3"/><g fill="#ffffff" stroke="#dcdce2" stroke-width="1.5"><rect x="9" y="18" width="12" height="11" rx="2"/><rect x="23" y="18" width="12" height="11" rx="2"/><rect x="16" y="7" width="12" height="11" rx="2"/></g><g fill="#eef0f5"><circle cx="13" cy="23" r="1"/><circle cx="31" cy="23" r="1"/><circle cx="22" cy="12" r="1"/></g></svg>`,
+  grapes:(s)=>`<svg width="${s*.7}" height="${s*.95}" viewBox="0 0 40 56"><path d="M20 13 q5-9 11-10" stroke="#6b8f3a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M28 4 q6-1 6 5 q-6 1-6-5Z" fill="#6cc46c"/><g fill="#8e6bd0" stroke="#7451b8" stroke-width="1"><circle cx="20" cy="18" r="6"/><circle cx="13" cy="24" r="6"/><circle cx="27" cy="24" r="6"/><circle cx="20" cy="30" r="6"/><circle cx="14" cy="36" r="6"/><circle cx="26" cy="36" r="6"/><circle cx="20" cy="42" r="6"/></g></svg>`,
+  juice:(s)=>`<svg width="${s*.7}" height="${s*.95}" viewBox="0 0 40 56"><ellipse cx="20" cy="53" rx="13" ry="3" fill="#a97a45" opacity=".3"/><rect x="21" y="4" width="4" height="30" rx="2" fill="#e8536a" transform="rotate(13 23 19)"/><path d="M9 18 L12 50 Q20 54 28 50 L31 18 Z" fill="#eaf6ff" stroke="#bcd6e6" stroke-width="1.5"/><path d="M11 29 L13 49 Q20 52 27 49 L29 29 Z" fill="#f2913d" opacity=".9"/><ellipse cx="20" cy="18" rx="11" ry="3" fill="#ffffff" opacity=".5"/></svg>`
+};
+
+SVG.dig = (s)=>`<svg width="${s*.75}" height="${s}" viewBox="0 0 36 48"><rect x="14" y="3" width="8" height="8" rx="2.5" fill="#9a6b3a"/><rect x="16" y="9" width="4" height="20" fill="#b98a5a"/><path d="M9 28 h18 l-5 14 q-4 4-8 0 Z" fill="#c0c6cc" stroke="#9aa0a6" stroke-width="1.5"/><path d="M18 30 v10" stroke="#9aa0a6" stroke-width="1.2"/></svg>`;
+
+/* ========== PLANT DATA ========== */
+const PLANTS = [
+  {t:'seed',name:'Seed',cat:'plant'},{t:'bush',name:'Bush',cat:'plant'},{t:'flower',name:'Flower',cat:'plant'},
+  {t:'tulip',name:'Tulip',cat:'plant'},{t:'sunflower',name:'Sunflower',cat:'plant'},{t:'tomato',name:'Tomato',cat:'plant'},
+  {t:'strawberry',name:'Berry',cat:'plant'},{t:'carrot',name:'Carrot',cat:'plant'},{t:'corn',name:'Corn',cat:'plant'},
+  {t:'mushroom',name:'Mushroom',cat:'plant'},{t:'cactus',name:'Cactus',cat:'plant'},{t:'bamboo',name:'Bamboo',cat:'plant'},
+  {t:'windmill',name:'Windmill',cat:'tech'},{t:'solar',name:'Solar',cat:'tech'},{t:'sprinkler',name:'Sprinkler',cat:'tech'},{t:'greenhouse',name:'Greenhouse',cat:'tech'},
+  {t:'grain',name:'Grain',cat:'material'},{t:'dough',name:'Dough',cat:'material'},
+  {t:'cotton',name:'Cotton',cat:'material'},{t:'cane',name:'Cane',cat:'material'},{t:'grapes',name:'Grapes',cat:'material'},
+  {t:'butterfly',name:'Butterfly',cat:'life'}
+];
+
+/* ========== STATE ========== */
+let selected = null;
+const unlockedSeeds = new Set();
+const seedBtns = {};
+let count = 0;
+let harvestCount = 0;
+let digMode = false;
+let restoring = false;
+const decorations = [];
+const earned = new Set();
+const HARVESTABLE = new Set(['corn','carrot','strawberry','tomato']);
+const garden = document.getElementById('garden');
+const hint = document.getElementById('hint');
+let audioCtx = null;
+let muted = false;
+
+/* ========== EVOLUTION STAGES (must precede palette build) ========== */
+const STAGE_SEED   = {type:'seed',   f:0.5, hf:0.7};
+const STAGE_SPROUT = {type:'sprout', f:0.6, hf:1.0};
+
+const TREE_STAGES       = [STAGE_SEED, STAGE_SPROUT, {type:'plant',f:0.85,hf:1.0,name:'Sapling'}, {type:'tree',f:1.1,hf:1.25,name:'Tree'}, {type:'bigtree',f:1.5,hf:1.3,name:'Big Tree'}, {type:'ancienttree',f:1.8,hf:1.4,name:'Ancient Tree'}];
+const CORN_STAGES       = [STAGE_SEED, STAGE_SPROUT, {type:'cornstalk',f:0.9,hf:1.2,name:'Stalk'}, {type:'corntassel',f:1.0,hf:1.25,name:'Tasseling'}, {type:'corn',f:1.05,hf:1.25,name:'Ripe Corn'}];
+const SUNFLOWER_STAGES  = [STAGE_SEED, STAGE_SPROUT, {type:'sunstalk',f:0.85,hf:1.1,name:'Stem'}, {type:'sunbud',f:0.95,hf:1.15,name:'Budding'}, {type:'sunflower',f:1.05,hf:1.15,name:'Sunflower'}];
+const TOMATO_STAGES     = [STAGE_SEED, STAGE_SPROUT, {type:'tomatovine',f:0.9,hf:1.0,name:'Vine'}, {type:'greentomat',f:0.95,hf:1.0,name:'Green Tomato'}, {type:'tomato',f:1.05,hf:1.0,name:'Ripe Tomato'}];
+const CARROT_STAGES     = [STAGE_SEED, STAGE_SPROUT, {type:'carrottop',f:0.9,hf:0.8,name:'Leafy Top'}, {type:'carrot',f:1.05,hf:1.1,name:'Ripe Carrot'}];
+const STRAWBERRY_STAGES = [STAGE_SEED, STAGE_SPROUT, {type:'strawleaf',f:0.85,hf:0.7,name:'Leaves'}, {type:'strawflower',f:0.9,hf:0.8,name:'Flowering'}, {type:'strawberry',f:1.05,hf:0.95,name:'Ripe Berry'}];
+const MUSHROOM_STAGES   = [{type:'spore',f:0.5,hf:0.4,name:'Spore'}, {type:'mycelium',f:0.7,hf:0.5,name:'Mycelium'}, {type:'tinymush',f:0.75,hf:0.65,name:'Baby Mushroom'}, {type:'mushroom',f:0.95,hf:0.8,name:'Mushroom'}, {type:'glowmush',f:1.1,hf:0.9,name:'Glow Mushroom'}];
+const CACTUS_STAGES     = [STAGE_SEED, {type:'tinycact',f:0.55,hf:0.55,name:'Tiny Cactus'}, {type:'smallcact',f:0.7,hf:0.75,name:'Small Cactus'}, {type:'cactus',f:0.9,hf:0.9,name:'Cactus'}, {type:'flowercact',f:1.05,hf:1.0,name:'Flowering Cactus'}];
+const BAMBOO_STAGES     = [STAGE_SEED, {type:'bambshoot',f:0.55,hf:0.6,name:'Shoot'}, {type:'bamboo',f:0.9,hf:1.1,name:'Bamboo'}, {type:'tallbamb',f:1.2,hf:1.3,name:'Bamboo Grove'}];
+
+const STAGE_MAP = {tree:TREE_STAGES, corn:CORN_STAGES, sunflower:SUNFLOWER_STAGES, tomato:TOMATO_STAGES, carrot:CARROT_STAGES, strawberry:STRAWBERRY_STAGES, mushroom:MUSHROOM_STAGES, cactus:CACTUS_STAGES, bamboo:BAMBOO_STAGES};
+const TARGET_HF = {corn:1.25, carrot:1.1, strawberry:0.95, tomato:1.0, sunflower:1.15, tulip:1.1, flower:1.1, bush:0.7, mushroom:0.8, cactus:0.9, bamboo:1.1};
+
+function stagesFor(target){
+  if(STAGE_MAP[target]) return STAGE_MAP[target];
+  return [STAGE_SEED, STAGE_SPROUT, {type:target, f:1.05, hf:(TARGET_HF[target]||1.0)}];
+}
+
+/* ========== BUILD PALETTE ========== */
+const pal = document.getElementById('palette');
+const catLabels = {tech:'Green tech', material:'Materials', life:'Friends'};
+['plant','tech','material','life'].forEach(cat=>{
+  if(cat!=='plant'){
+    const h = document.createElement('div');
+    h.className='tray-title'; h.style.marginTop='14px'; h.textContent=catLabels[cat];
+    pal.appendChild(h);
+  }
+  PLANTS.filter(p=>p.cat===cat).forEach(p=>{
+    const isSeed = (cat === 'plant');
+    const b = document.createElement('button');
+    b.className = 'sprite-btn' + (isSeed ? ' locked' : '');
+    b.dataset.t = p.t;
+    const stageCount = stagesFor(p.t === 'seed' ? 'tree' : p.t).length;
+    const badge = isSeed ? '<span class="lock-badge">🔒</span>' : '';
+    const evoBadge = stageCount >= 4 ? `<span class="evo-badge">${stageCount}✦</span>` : '';
+    b.innerHTML = SVG[p.t](36) + `<span>${p.name}</span>` + badge + evoBadge;
+    b.onclick = ()=>{
+      if(isSeed && !unlockedSeeds.has(p.t)){ nudgeToAI(p); return; }
+      if(digMode) setDig(false);
+      selected = p.t;
+      document.querySelectorAll('.sprite-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+    };
+    if(isSeed) seedBtns[p.t] = b;
+    pal.appendChild(b);
+  });
+});
+
+/* ---- Tools: "dig up" ---- */
+(function addTools(){
+  const th = document.createElement('div');
+  th.className = 'tray-title'; th.style.marginTop = '14px'; th.textContent = 'Tools';
+  pal.appendChild(th);
+  const b = document.createElement('button');
+  b.className = 'sprite-btn'; b.id = 'dig-btn'; b.type = 'button';
+  b.title = 'Dig mode — tap a plant to remove it';
+  b.innerHTML = SVG.dig(36) + '<span>Dig up</span>';
+  b.onclick = ()=> setDig(!digMode);
+  pal.appendChild(b);
+})();
+
+/* ========== GARDEN CLICKS ========== */
+garden.addEventListener('click',e=>{
+  if(e.target.closest('.plant') || e.target.closest('.butterfly')) return;
+  if(digMode) return;
+  const r = garden.getBoundingClientRect();
+  const x = (e.clientX - r.left)/r.width*100;
+  const y = (e.clientY - r.top)/r.height*100;
+  if(y < 48) return;
+  if(!selected){ say("Pick a tool from the left 👈 — or tell the AI below what to grow 🤖"); return; }
+  if(seedBtns[selected] && !unlockedSeeds.has(selected)){ nudgeToAI(PLANTS.find(p=>p.t===selected)); return; }
+  placeByType(selected, x, y);
+});
+
+function placeByType(type, x, y){
+  if(seedBtns[type]) return placeSeed(type === 'seed' ? 'tree' : type, x, y);
+  if(MAT[type]) return placeMaterial(type, x, y);
+  return placeSimple(type, x, y);
+}
+
+/* ========== ELEMENT HELPERS ========== */
+function newEl(x, y){
+  const el = document.createElement('div');
+  el.className = 'plant pop';
+  el.style.left = x + '%'; el.style.top = y + '%';
+  el.style.transform = 'translate(-50%,0)';
+  el.style.zIndex = Math.round(y*10);
+  return el;
+}
+function depthSize(y){ return 46 + Math.max(0,(y-48)/45)*46; }
+function finishPlace(el, g, opts){
+  opts = opts || {};
+  hint.style.display = 'none';
+  garden.appendChild(el);
+  el.dataset.counted = '1';
+  el.addEventListener('click', ev=>{ ev.stopPropagation(); onPlantClick(el, g); });
+  if(g) growables.push(g);
+  startGrowLoop();
+  if(!opts.silent){
+    count++; document.getElementById('count-num').textContent = count;
+    sparkle(el); play('plant'); award('start','🌿 Your garden begins!'); saveGarden();
+  }
+}
+function addRing(x, y){
+  const ring = document.createElement('div');
+  ring.className = 'water-ring';
+  ring.style.left = x + '%'; ring.style.top = y + '%';
+  ring.style.width = (WATER_RADIUS*2) + 'px';
+  ring.style.height = (WATER_RADIUS*2) + 'px';
+  garden.appendChild(ring);
+  return ring;
+}
+
+/* ========== PLACE BY KIND ========== */
+function placeSeed(target, x, y, opts){
+  opts = opts || {};
+  const el = newEl(x, y);
+  const g = {el, x, y, base:depthSize(y), kind:'seed', target, stage:opts.stage||0, progress:opts.progress||0, stages:stagesFor(target)};
+  renderStage(g);
+  if(g.stage >= g.stages.length-1 && HARVESTABLE.has(target)) el.classList.add('ready');
+  finishPlace(el, g, opts);
+}
+function placeMaterial(from, x, y, opts){
+  opts = opts || {};
+  const el = newEl(x, y);
+  const g = {el, x, y, base:depthSize(y), kind:'material', from, to:MAT[from].to, meta:MAT[from], progress:opts.progress||0, done:!!opts.done};
+  renderMat(g);
+  finishPlace(el, g, opts);
+}
+function placeSimple(type, x, y, opts){
+  opts = opts || {};
+  if(type === 'butterfly'){
+    const el = newEl(x, y); el.className = 'butterfly';
+    el.innerHTML = SVG.butterfly(40); el.style.top = (y-10) + '%'; el.dataset.type = 'butterfly';
+    animateButterfly(el); garden.appendChild(el); hint.style.display='none';
+    decorations.push({el, type:'butterfly', x, y});
+    el.addEventListener('click', ev=>{ ev.stopPropagation(); if(digMode) removeElement(el); });
+    if(!opts.silent){ sparkle(el); play('plant'); saveGarden(); }
+    return;
+  }
+  const el = newEl(x, y);
+  const base = depthSize(y);
+  el.innerHTML = SVG[type](base);
+  el.style.marginTop = (-base*1.2) + 'px'; el.dataset.type = type;
+  if(type === 'sprinkler'){ const ring = addRing(x, y); sprinklers.push({el, x, y, ring}); }
+  else { decorations.push({el, type, x, y}); }
+  finishPlace(el, null, opts);
+}
+
+function sparkle(el){
+  const s = document.createElement('div');
+  s.className='sparkle'; s.textContent = Math.random()<.5?'✨':'🌱';
+  s.style.left = el.style.left; s.style.top = (parseFloat(el.style.top)-6)+'%';
+  garden.appendChild(s); setTimeout(()=>s.remove(),1000);
+}
+function puff(el, emoji){
+  const s = document.createElement('div');
+  s.className='sparkle'; s.textContent = emoji;
+  s.style.left = el.style.left; s.style.top = (parseFloat(el.style.top)-6)+'%';
+  garden.appendChild(s); setTimeout(()=>s.remove(),1000);
+}
+function onPlantClick(el, g){
+  if(digMode){ removeElement(el); return; }
+  if(g && g.kind==='seed' && HARVESTABLE.has(g.target) && g.stage >= g.stages.length-1){ harvest(el, g); return; }
+  sparkle(el); play('tap');
+}
+function removeElement(el){
+  let i = growables.findIndex(g=>g.el===el); if(i>-1) growables.splice(i,1);
+  i = sprinklers.findIndex(s=>s.el===el); if(i>-1){ if(sprinklers[i].ring) sprinklers[i].ring.remove(); sprinklers.splice(i,1); }
+  i = decorations.findIndex(d=>d.el===el); if(i>-1) decorations.splice(i,1);
+  const counted = el.dataset.counted==='1';
+  puff(el,'💨'); el.remove();
+  if(counted){ count = Math.max(0,count-1); document.getElementById('count-num').textContent = count; }
+  play('poof'); saveGarden();
+}
+function harvest(el, g){
+  const i = growables.findIndex(x=>x.el===el); if(i>-1) growables.splice(i,1);
+  const counted = el.dataset.counted==='1';
+  puff(el,'🧺'); el.remove();
+  if(counted){ count = Math.max(0,count-1); document.getElementById('count-num').textContent = count; }
+  harvestCount++; updateHarvest(); play('harvest');
+  award('firstharvest','🧺 First harvest — nicely grown!');
+  if(harvestCount >= 10) award('bumper','🌟 Bumper crop — 10 harvested!');
+  saveGarden();
+}
+function updateHarvest(){ const el=document.getElementById('harvest-num'); if(el) el.textContent = harvestCount; }
+
+/* ========== EVOLUTION STAGE SYSTEM ========== */
+const growables = [];
+const sprinklers = [];
+let growTimer = null;
+const WATER_RADIUS = 150;
+const GROW_MAX = 2.1;
+const GROW_STEP = 0.055;
+const SEED_STEP = 0.16;
+const MAT_STEP  = 0.16;
+function startGrowLoop(){ if(!growTimer) growTimer = setInterval(growTick, 500); }
+
+function renderStage(g){
+  const st = g.stages[g.stage];
+  const ds = g.base * st.f;
+  g.el.innerHTML = SVG[st.type](ds);
+  g.el.style.marginTop = (-(ds*st.hf)) + 'px';
+  g.el.classList.remove('pop'); void g.el.offsetWidth; g.el.classList.add('pop');
+  renderEvoDots(g);
+}
+
+/* evolution progress dots */
+function renderEvoDots(g){
+  if(!g.stages || g.stages.length <= 3) return;
+  let bar = document.createElement('div'); bar.className = 'evo-bar';
+  for(let i = 0; i < g.stages.length; i++){
+    const cls = i < g.stage ? 'done' : i === g.stage ? 'cur' : '';
+    const dot = document.createElement('span');
+    dot.className = 'evo-dot ' + cls;
+    bar.appendChild(dot);
+  }
+  g.el.appendChild(bar);
+}
+
+function showEvoLabel(g){
+  const st = g.stages[g.stage];
+  if(!st || !st.name) return;
+  const lbl = document.createElement('div');
+  lbl.className = 'evo-label';
+  lbl.textContent = '⬆ ' + st.name;
+  lbl.style.left = g.el.style.left;
+  lbl.style.top = (parseFloat(g.el.style.top) - 10) + '%';
+  garden.appendChild(lbl);
+  setTimeout(()=>lbl.remove(), 1800);
+}
+
+/* materials */
+const MAT = {
+  grain:{to:'wheat',  fromF:0.9,  fromHf:0.7, toF:1.05, toHf:1.25},
+  dough:{to:'gluten', fromF:0.95, fromHf:0.7, toF:1.05, toHf:0.8},
+  cotton:{to:'cloth', fromF:0.95, fromHf:0.7, toF:1.0,  toHf:0.75},
+  cane:{to:'sugar',   fromF:0.9,  fromHf:0.7, toF:1.0,  toHf:0.7},
+  grapes:{to:'juice', fromF:0.95, fromHf:0.7, toF:1.05, toHf:0.95}
+};
+function renderMat(g){
+  const type = g.done ? g.to : g.from;
+  const f  = g.done ? g.meta.toF  : g.meta.fromF;
+  const hf = g.done ? g.meta.toHf : g.meta.fromHf;
+  const ds = g.base * f;
+  g.el.innerHTML = SVG[type](ds);
+  g.el.style.marginTop = (-(ds*hf)) + 'px';
+  g.el.classList.remove('pop'); void g.el.offsetWidth; g.el.classList.add('pop');
+}
+
+function dropWater(g){
+  if(Math.random() >= 0.5) return;
+  const d = document.createElement('div');
+  d.className='sparkle'; d.textContent='💧';
+  d.style.left = g.x + '%'; d.style.top = (g.y - 4) + '%';
+  garden.appendChild(d); setTimeout(()=>d.remove(),1000);
+}
+function growTick(){
+  if(!growables.length || !sprinklers.length) return;
+  const r = garden.getBoundingClientRect();
+  const spr = sprinklers.filter(s=>s.el.isConnected).map(s=>({x:s.x/100*r.width, y:s.y/100*r.height}));
+  if(!spr.length) return;
+  growables.forEach(g=>{
+    if(!g.el.isConnected) return;
+    const gx = g.x/100*r.width, gy = g.y/100*r.height;
+    let watered = false;
+    for(const s of spr){ if(Math.hypot(gx-s.x, gy-s.y) < WATER_RADIUS){ watered = true; break; } }
+    if(!watered) return;
+    if(g.kind === 'seed'){
+      if(g.stage >= g.stages.length-1) return;
+      g.progress += SEED_STEP;
+      const ns = Math.min(g.stages.length-1, Math.floor(g.progress));
+      if(ns > g.stage){
+        g.stage = ns; renderStage(g);
+        play(g.stage >= g.stages.length-1 ? 'evolve' : 'grow');
+        showEvoLabel(g);
+        if(g.stage >= g.stages.length-1){
+          if(HARVESTABLE.has(g.target)){ g.el.classList.add('ready'); award('ready','✨ Tap the glowing crops to harvest them!'); }
+          award('fullyevolved','🌟 A plant fully evolved — watch those stages!');
+        }
+        if(g.stages.length >= 5 && g.stage >= 3) award('evo3','🧬 Your plant hit stage 4 — evolution in action!');
+        saveGarden();
+      }
+      dropWater(g);
+    } else if(g.kind === 'material'){
+      if(g.done) return;
+      g.progress += MAT_STEP;
+      if(g.progress >= 1){ g.done = true; renderMat(g); play('grow'); saveGarden(); }
+      dropWater(g);
+    } else if(g.growth < GROW_MAX){
+      g.growth = Math.min(GROW_MAX, g.growth + GROW_STEP);
+      g.el.style.transform = 'translate(-50%,0) scale(' + g.growth.toFixed(3) + ')';
+      dropWater(g);
+    }
+  });
+}
+
+/* butterflies drift */
+function animateButterfly(el){
+  let t = Math.random()*100;
+  const baseTop = parseFloat(el.style.top);
+  const baseLeft = parseFloat(el.style.left);
+  function step(){
+    t += 0.02;
+    el.style.left = (baseLeft + Math.sin(t)*14) + '%';
+    el.style.top = (baseTop + Math.cos(t*1.3)*8) + '%';
+    if(el.isConnected) requestAnimationFrame(step);
+  }
+  step();
+}
+
+/* clouds */
+function addCloud(top,scale,dur,delay){
+  const c = document.createElement('div');
+  c.className='cloud';
+  c.style.top=top+'px'; c.style.left='-160px';
+  c.innerHTML=`<svg width="${140*scale}" height="${60*scale}" viewBox="0 0 140 60"><g fill="#ffffff"><circle cx="40" cy="38" r="22"/><circle cx="66" cy="30" r="26"/><circle cx="96" cy="38" r="20"/><rect x="38" y="34" width="60" height="22" rx="11"/></g></svg>`;
+  garden.appendChild(c);
+  c.animate([{transform:'translateX(0)'},{transform:'translateX(140vw)'}],
+    {duration:dur, delay:delay, iterations:Infinity, easing:'linear'});
+}
+addCloud(30,1,60000,0); addCloud(70,.7,80000,-30000);
+
+/* spacing helpers */
+function currentSpots(){
+  const s = [];
+  growables.forEach(g=>{ if(g.el.isConnected) s.push({x:g.x, y:g.y}); });
+  decorations.forEach(d=>{ if(d.el.isConnected) s.push({x:d.x, y:d.y}); });
+  sprinklers.forEach(k=>{ if(k.el.isConnected) s.push({x:k.x, y:k.y}); });
+  return s;
+}
+function farEnough(x, y, spots, minD){
+  for(const s of spots){ if(Math.hypot(x-s.x, y-s.y) < minD) return false; }
+  return true;
+}
+function pickSpot(spots){
+  const minD = 8;
+  for(let t=0; t<40; t++){
+    const x = 8 + Math.random()*84, y = 52 + Math.random()*40;
+    if(farEnough(x, y, spots, minD)) return {x, y};
+  }
+  let best = null, bestGap = -1;
+  for(let t=0; t<24; t++){
+    const x = 8 + Math.random()*84, y = 52 + Math.random()*40;
+    let gap = Infinity;
+    for(const s of spots){ gap = Math.min(gap, Math.hypot(x-s.x, y-s.y)); }
+    if(!spots.length) gap = 999;
+    if(gap > bestGap){ bestGap = gap; best = {x, y}; }
+  }
+  return best || {x:8+Math.random()*84, y:52+Math.random()*40};
+}
+function scatter(placer, n){
+  const spots = currentSpots();
+  for(let i=0;i<n;i++){
+    const p = pickSpot(spots);
+    spots.push(p);
+    setTimeout(()=>placer(p.x, p.y), i*130);
+  }
+}
+
+function clearGarden(){
+  garden.querySelectorAll('.plant,.butterfly,.water-ring,.sparkle,.evo-label').forEach(p=>p.remove());
+  growables.length = 0; sprinklers.length = 0; decorations.length = 0;
+  count = 0; document.getElementById('count-num').textContent = 0;
+  if(digMode) setDig(false);
+  hint.style.display='block';
+  say("Fresh soil! Your unlocked seeds are still yours — plant away, or ask me for more 🌾");
+  play('poof'); saveNow();
+}
+
+/* ========== AI HELPER ========== */
+const KNOWN = ['seed','tree','corn','carrot','strawberry','tomato','sunflower','tulip','flower','bush','mushroom','cactus','bamboo','wheat','grain','gluten','dough','cotton','cloth','cane','sugar','grapes','juice','windmill','solar','sprinkler','greenhouse','butterfly'];
+const msgEl = document.getElementById('ai-msg');
+function say(html){ msgEl.innerHTML = html; }
+
+const CHIPS = ["Grow corn & carrots 🌽","Sunflowers & tulips 🌻","Mushrooms & cactus 🍄","Bamboo forest 🎋","Plant a tree 🌳","Surprise me! ✨"];
+const chipWrap = document.getElementById('chips');
+CHIPS.forEach(c=>{
+  const b=document.createElement('button'); b.className='chip'; b.textContent=c;
+  b.onclick=()=>{ document.getElementById('ai-input').value=c; runAI(); };
+  chipWrap.appendChild(b);
+});
+
+function localParse(text){
+  text = ' '+text.toLowerCase()+' ';
+  if(/\b(clear|empty|reset|start over|remove all)\b/.test(text)) return [{clear:true}];
+  const alias = {
+    seed:['seed','seeds','tree','trees','sapling'],
+    corn:['corn','maize'],
+    carrot:['carrot','carrots'],
+    strawberry:['strawberry','strawberries','berry','berries'],
+    tomato:['tomato','tomatoes'],
+    sunflower:['sunflower','sunflowers'],
+    tulip:['tulip','tulips'],
+    flower:['flower','flowers','rose','roses','daisy','daisies','bloom'],
+    bush:['bush','bushes','shrub','hedge'],
+    mushroom:['mushroom','mushrooms','shroom','fungi','fungus'],
+    cactus:['cactus','cacti','succulent'],
+    bamboo:['bamboo','bamboos'],
+    wheat:['wheat','grain'],
+    gluten:['gluten','dough','bread'],
+    cotton:['cotton','cloth','fabric'],
+    cane:['cane','sugarcane','sugar'],
+    grapes:['grape','grapes','juice'],
+    windmill:['windmill','windmills','turbine','turbines','wind'],
+    solar:['solar','panel','panels'],
+    sprinkler:['sprinkler','sprinklers','water','watering','irrigation','hose'],
+    greenhouse:['greenhouse','glasshouse','glass house'],
+    butterfly:['butterfly','butterflies']
+  };
+  const numW = {a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,couple:2,few:3,some:4,several:4,many:6,lots:6,'a lot':6,row:5,patch:5,bunch:5,garden:6};
+  let actions=[];
+  const food = /\bfood|veg|fruit|eat\b/.test(text) && !/tomato|carrot|corn|straw|berry/.test(text);
+  if(food){ ['tomato','carrot','strawberry','corn'].forEach(t=>actions.push({type:t,count:2})); }
+  for(const [type,keys] of Object.entries(alias)){
+    for(const k of keys){
+      const idx = text.indexOf(' '+k);
+      if(idx>-1){
+        let count=3;
+        const before = text.slice(Math.max(0,idx-16), idx).trim().split(/\s+/);
+        for(let w of before.reverse()){
+          if(/^\d+$/.test(w)){ count=Math.min(12,parseInt(w)); break; }
+          if(numW[w]!==undefined){ count=numW[w]; break; }
+        }
+        if(!actions.find(a=>a.type===type)) actions.push({type,count});
+        break;
+      }
+    }
+  }
+  return actions;
+}
+
+async function askClaude(text){
+  const sys = "You are the friendly helper inside a kids' green garden app. IMPORTANT: seeds are LOCKED — the child can only plant a seed after asking you for it, so asking you is a magic 'unlock' power. When the child asks to grow a plant, include it and it becomes unlocked for them. You can place any of these types: seed, tree, corn, carrot, strawberry, tomato, sunflower, tulip, flower, bush, mushroom, cactus, bamboo, wheat, gluten, cotton, cane, grapes, windmill, solar, sprinkler, greenhouse, butterfly. Trees, food, flowers and special plants are all planted as SEEDS — just use the plant's name (e.g. 'corn', 'sunflower', 'mushroom', 'cactus', 'bamboo') or 'seed' for a tree; the seed grows through multiple evolution stages when a sprinkler waters it. Mushrooms evolve through 5 stages from spore to glowing mushroom! Cactus evolves from tiny to flowering! Bamboo grows from shoot to towering grove! MATERIALS are not seeds but also grow when watered: 'wheat' (from grain), 'gluten' (from dough), 'cloth' (from cotton), 'sugar' (from cane), 'juice' (from grapes). Windmills, solar panels, sprinklers and greenhouses are placed directly and are always available. Reply with ONLY a JSON array (no prose, no markdown) like [{\"type\":\"corn\",\"count\":3},{\"type\":\"sprinkler\",\"count\":1}]. Counts must be 1-8. To empty the garden return [{\"clear\":true}].";
+  const res = await fetch("https://api.anthropic.com/v1/messages",{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({ model:"claude-sonnet-4-6", max_tokens:1000, system:sys,
+      messages:[{role:"user",content:text}] })
+  });
+  if(!res.ok) throw new Error("no api");
+  const data = await res.json();
+  const txt = (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+  const parsed = JSON.parse(txt.replace(/```json|```/g,"").trim());
+  if(!Array.isArray(parsed) || !parsed.length) throw new Error("empty");
+  return parsed;
+}
+
+const PLANT_TARGETS = ['tree','corn','carrot','strawberry','tomato','sunflower','tulip','flower','bush','mushroom','cactus','bamboo'];
+const PRODUCT_TO_MAT = {wheat:'grain', gluten:'dough', cloth:'cotton', sugar:'cane', juice:'grapes'};
+function matFromType(type){ return MAT[type] ? type : PRODUCT_TO_MAT[type]; }
+function placerFor(type){
+  if(type === 'seed' || type === 'tree') return (x,y)=>placeSeed('tree', x, y);
+  if(PLANT_TARGETS.includes(type))       return (x,y)=>placeSeed(type, x, y);
+  const mf = matFromType(type);
+  if(mf) return (x,y)=>placeMaterial(mf, x, y);
+  return (x,y)=>placeSimple(type, x, y);
+}
+function labelFor(type){
+  const mf = matFromType(type);
+  if(mf) return mf + ' (→ ' + MAT[mf].to + ')';
+  if(type === 'seed' || type === 'tree') return 'tree seed';
+  if(PLANT_TARGETS.includes(type)){ const p = PLANTS.find(x=>x.t===type); return (p?p.name.toLowerCase():type) + ' seed'; }
+  const p = PLANTS.find(x=>x.t===type); return p ? p.name.toLowerCase() : type;
+}
+
+const SEED_ALIAS = {seed:'seed', tree:'seed', corn:'corn', carrot:'carrot', strawberry:'strawberry', tomato:'tomato', sunflower:'sunflower', tulip:'tulip', flower:'flower', bush:'bush', mushroom:'mushroom', cactus:'cactus', bamboo:'bamboo'};
+function seedDisplayName(trayType){ if(trayType==='seed') return 'tree'; const p=PLANTS.find(x=>x.t===trayType); return p?p.name.toLowerCase():trayType; }
+function selectSeedBtn(trayType){
+  const b = seedBtns[trayType]; if(!b) return;
+  selected = trayType;
+  document.querySelectorAll('.sprite-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+}
+function unlockSeed(trayType){
+  if(!seedBtns[trayType] || unlockedSeeds.has(trayType)) return false;
+  unlockedSeeds.add(trayType);
+  const b = seedBtns[trayType];
+  b.classList.remove('locked'); b.classList.add('unlocked','justunlocked');
+  const badge = b.querySelector('.lock-badge'); if(badge) badge.remove();
+  setTimeout(()=>b.classList.remove('justunlocked'), 600);
+  if(!restoring){
+    play('unlock'); saveGarden();
+    if(unlockedSeeds.size === Object.keys(seedBtns).length) award('allseeds','🔓 Every seed unlocked — master gardener!');
+  }
+  return true;
+}
+function nudgeToAI(p){
+  const nm = (p && p.t==='seed') ? 'tree' : (p ? p.name.toLowerCase() : 'a seed');
+  say("🔒 That seed is locked! Tell the AI below to grow it — try <b>\"grow "+nm+"\"</b> 🤖");
+  const inp = document.getElementById('ai-input');
+  inp.classList.remove('flash'); void inp.offsetWidth; inp.classList.add('flash');
+  inp.placeholder = 'try: grow ' + nm;
+  inp.focus();
+}
+
+function applyActions(actions){
+  if(digMode) setDig(false);
+  let did = [], unlocked = [], lastUnlocked = null;
+  for(const a of actions){
+    if(a.clear){ clearGarden(); return; }
+    const type = a.type;
+    if(!type || !KNOWN.includes(type)) continue;
+    const traySeed = SEED_ALIAS[type];
+    if(traySeed && unlockSeed(traySeed)){ unlocked.push(seedDisplayName(traySeed)); lastUnlocked = traySeed; }
+    const n = Math.max(1, Math.min(12, a.count||3));
+    scatter(placerFor(type), n);
+    did.push(n + ' ' + labelFor(type) + (n>1 && !labelFor(type).includes('→') ? 's' : ''));
+  }
+  if(lastUnlocked) selectSeedBtn(lastUnlocked);
+  if(did.length){
+    let msg = '';
+    if(unlocked.length) msg += "🔓 Unlocked <b>"+unlocked.join(', ')+"</b> — now you can plant "+(unlocked.length>1?'them':'it')+" yourself! ";
+    msg += "Planting <b>"+did.join(', ')+"</b> — add a sprinkler nearby to help them evolve! 🧬💧";
+    say(msg);
+  } else {
+    unlockSeed('flower'); selectSeedBtn('flower');
+    scatter((x,y)=>placeSeed('flower', x, y), 3);
+    say("🔓 Unlocked <b>flower</b> seeds and planted a few — add a sprinkler to grow them! 🌸");
+  }
+}
+
+let busy=false;
+async function runAI(){
+  if(busy) return;
+  const input = document.getElementById('ai-input');
+  const text = input.value.trim();
+  if(!text) return;
+  busy=true;
+  const btn=document.getElementById('ai-send');
+  btn.disabled=true; btn.textContent='Growing…';
+  say("Thinking about your garden… 🌱");
+  let actions;
+  try{ actions = await askClaude(text); }
+  catch(e){ actions = localParse(text); }
+  if(!actions || !actions.length) actions = localParse(text);
+  applyActions(actions);
+  input.value='';
+  btn.disabled=false; btn.textContent='Grow it';
+  busy=false;
+}
+document.getElementById('ai-input').addEventListener('keydown',e=>{ if(e.key==='Enter') runAI(); });
+
+/* ========== SOUND ========== */
+function initAudio(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }catch(e){ audioCtx = null; }
+}
+function beep(freq, dur, type, vol, slideTo){
+  if(muted || !audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol || 0.15, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function play(name){
+  if(muted || !audioCtx) return;
+  if(name==='plant'){ beep(392,.14,'sine',.16,523); }
+  else if(name==='tap'){ beep(659,.08,'sine',.12); }
+  else if(name==='grow'){ beep(523,.12,'sine',.12,784); }
+  else if(name==='evolve'){ beep(523,.08,'triangle',.15); setTimeout(()=>beep(659,.08,'triangle',.15),80); setTimeout(()=>beep(784,.08,'triangle',.15),160); setTimeout(()=>beep(1047,.18,'triangle',.16),240); }
+  else if(name==='unlock'){ beep(523,.10,'triangle',.14); setTimeout(()=>beep(659,.10,'triangle',.14),90); setTimeout(()=>beep(784,.16,'triangle',.14),180); }
+  else if(name==='harvest'){ beep(659,.10,'sine',.16,988); setTimeout(()=>beep(988,.14,'sine',.14),90); }
+  else if(name==='poof'){ beep(320,.16,'sawtooth',.10,120); }
+}
+function toggleMute(){
+  muted = !muted;
+  const b = document.getElementById('mute-btn'); if(b) b.textContent = muted ? '🔇' : '🔊';
+  if(!muted){ initAudio(); play('tap'); }
+}
+
+/* ========== DIG MODE ========== */
+function setDig(on){
+  digMode = !!on;
+  const b = document.getElementById('dig-btn'); if(b) b.classList.toggle('active', digMode);
+  garden.classList.toggle('digging', digMode);
+  if(digMode){
+    selected = null;
+    document.querySelectorAll('.sprite-btn').forEach(x=>{ if(x.id!=='dig-btn') x.classList.remove('active'); });
+    say(`🪏 Dig mode on — tap any plant to dig it up. Tap "Dig up" again to stop.`);
+  } else {
+    say("Dig mode off. Pick a seed or tool, or ask the AI 🌱");
+  }
+}
+
+/* ========== ACHIEVEMENTS ========== */
+function toast(text){
+  const t = document.getElementById('toast'); if(!t) return;
+  t.textContent = text; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+function award(id, text){
+  if(earned.has(id)) return;
+  earned.add(id); toast(text); saveGarden();
+}
+
+/* ========== PERSISTENCE (in-memory, graceful) ========== */
+const SAVE_KEY = 'sprout.garden.v2';
+let saveTimer = null;
+let _store = {};
+function storageGet(k){ try{ return window.localStorage.getItem(k); }catch(e){ return _store[k]||null; } }
+function storageSet(k, v){ try{ window.localStorage.setItem(k, v); }catch(e){ _store[k]=v; } }
+function serialize(){
+  return {
+    items: growables.filter(g=>g.el.isConnected).map(g=>{
+      if(g.kind==='seed')     return {k:'seed', t:g.target, x:g.x, y:g.y, st:g.stage, pr:g.progress};
+      if(g.kind==='material') return {k:'mat',  f:g.from,   x:g.x, y:g.y, pr:g.progress, dn:g.done};
+      return null;
+    }).filter(Boolean),
+    spr: sprinklers.filter(s=>s.el.isConnected).map(s=>({x:s.x, y:s.y})),
+    dec: decorations.filter(d=>d.el.isConnected).map(d=>({t:d.type, x:d.x, y:d.y})),
+    un: [...unlockedSeeds], c: count, h: harvestCount, a: [...earned]
+  };
+}
+function saveGarden(){
+  if(restoring || saveTimer) return;
+  saveTimer = setTimeout(()=>{ saveTimer = null; storageSet(SAVE_KEY, JSON.stringify(serialize())); }, 400);
+}
+function saveNow(){
+  if(restoring) return;
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
+  storageSet(SAVE_KEY, JSON.stringify(serialize()));
+}
+function loadGarden(){
+  const raw = storageGet(SAVE_KEY); if(!raw) return false;
+  let d; try{ d = JSON.parse(raw); }catch(e){ return false; }
+  restoring = true;
+  garden.querySelectorAll('.plant,.butterfly,.water-ring,.sparkle').forEach(p=>p.remove());
+  growables.length = 0; sprinklers.length = 0; decorations.length = 0; count = 0;
+  (d.un || []).forEach(t=>unlockSeed(t));
+  (d.items || []).forEach(it=>{
+    if(it.k==='seed')     placeSeed(it.t, it.x, it.y, {silent:true, stage:it.st, progress:it.pr});
+    else if(it.k==='mat') placeMaterial(it.f, it.x, it.y, {silent:true, progress:it.pr, done:it.dn});
+  });
+  (d.spr || []).forEach(s=>placeSimple('sprinkler', s.x, s.y, {silent:true}));
+  (d.dec || []).forEach(o=>placeSimple(o.t, o.x, o.y, {silent:true}));
+  count = d.c || 0; document.getElementById('count-num').textContent = count;
+  harvestCount = d.h || 0; updateHarvest();
+  (d.a || []).forEach(a=>earned.add(a));
+  restoring = false;
+  const any = growables.length || sprinklers.length || decorations.length;
+  if(any) hint.style.display = 'none';
+  return any;
+}
+
+/* ========== BOOT ========== */
+(function boot(){
+  const b = document.getElementById('mute-btn'); if(b) b.textContent = muted ? '🔇' : '🔊';
+  try{ loadGarden(); }catch(e){}
+  window.addEventListener('pointerdown', initAudio, {once:true});
+  window.addEventListener('beforeunload', saveNow);
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveNow(); });
+})();
+
+function startGarden(){ document.getElementById('startup').classList.add('hide'); initAudio(); }
+function goHome(){ document.getElementById('startup').classList.remove('hide'); }
+
+/* ========== WEATHER HUB ========== */
+function openWeatherHub(){ const h=document.getElementById('weather-hub'); h.classList.add('show'); h.scrollTop = 0; }
+function closeWeatherHub(){ document.getElementById('weather-hub').classList.remove('show'); }
+function openWasteHub(){ const h=document.getElementById('waste-hub'); h.classList.add('show'); h.scrollTop = 0; }
+function closeWasteHub(){ document.getElementById('waste-hub').classList.remove('show'); }
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  const w=document.getElementById('waste-hub');
+  if(w && w.classList.contains('show')){ closeWasteHub(); return; }
+  closeWeatherHub();
+});
+</script>
+</body>
+</html>
